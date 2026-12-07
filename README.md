@@ -57,4 +57,6 @@ Bug reports and pull requests are welcome. Please never include a real access to
 
 ## License
 
-[MIT](LICENSE)
+Copyright © 2026 Kyle Liu.
+
+You may download and use Daybook for yourself. Stealing it, selling it, or labeling it as your own is not allowed. The full notice is in [LICENSE](LICENSE).

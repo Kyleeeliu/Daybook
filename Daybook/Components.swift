@@ -470,8 +470,46 @@ struct Shake: GeometryEffect {
     }
 }
 
+struct OwnershipNotice: View {
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            HStack(alignment: .top) {
+                VStack(alignment: .leading, spacing: 8) {
+                    Eyebrow(text: "Daybook")
+                    Text("Kyle Liu's software")
+                        .font(.system(size: 28, weight: .semibold, design: .serif))
+                        .foregroundStyle(DaybookColor.ink)
+                }
+                Spacer(minLength: 12)
+                CircleIconButton(systemName: "xmark") { dismiss() }
+                    .accessibilityLabel("Close")
+            }
+            Text(DaybookCopy.ownership)
+                .font(.system(size: 15))
+                .foregroundStyle(DaybookColor.ink)
+                .fixedSize(horizontal: false, vertical: true)
+            Text(DaybookCopy.copyright)
+                .font(.system(size: 13))
+                .foregroundStyle(DaybookColor.muted)
+        }
+        .padding(24)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(DaybookColor.paper)
+        .presentationBackground(DaybookColor.paper)
+        #if os(iOS)
+        .presentationDetents([.medium])
+        .presentationDragIndicator(.visible)
+        #else
+        .frame(width: 420)
+        #endif
+    }
+}
+
 struct AccountMenu: View {
     @Environment(AppModel.self) private var model
+    @State private var showOwnership = false
 
     var body: some View {
         Menu {
@@ -483,6 +521,7 @@ struct AccountMenu: View {
             } label: {
                 Label("Refresh", systemImage: "arrow.clockwise")
             }
+            Button("About Daybook") { showOwnership = true }
             Button(role: .destructive) {
                 model.disconnect()
             } label: {
@@ -494,5 +533,8 @@ struct AccountMenu: View {
         }
         .menuIndicator(.hidden)
         .buttonStyle(.plain)
+        .sheet(isPresented: $showOwnership) {
+            OwnershipNotice()
+        }
     }
 }

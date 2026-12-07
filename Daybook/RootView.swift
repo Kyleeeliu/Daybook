@@ -133,6 +133,7 @@ private struct Sidebar: View {
     @Binding var page: Page
     @Namespace private var selection
     @State private var hovered: Page?
+    @State private var showOwnership = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -300,6 +301,7 @@ private struct Sidebar: View {
             .help("Refresh (⌘R)")
             .disabled(model.loading)
             Menu {
+                Button("About Daybook") { showOwnership = true }
                 Button("Sign out", role: .destructive) { model.disconnect() }
             } label: {
                 Image(systemName: "ellipsis")
@@ -319,6 +321,9 @@ private struct Sidebar: View {
             RoundedRectangle(cornerRadius: 14, style: .continuous)
                 .strokeBorder(DaybookColor.line)
         )
+        .sheet(isPresented: $showOwnership) {
+            OwnershipNotice()
+        }
     }
 
     private func updatedText(now: Date) -> String {

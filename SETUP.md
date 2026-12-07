@@ -192,6 +192,10 @@ Change it to something unique (Step 3).
 
 Never commit a token to Git or share a screenshot that shows one.
 
+## Ownership
+
+Daybook is Kyle Liu's software. You may download and use it for yourself. Stealing it, selling it, or labeling it as your own is not allowed.
+
 ## Project layout
 
 ```

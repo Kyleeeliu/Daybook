@@ -116,6 +116,11 @@ struct ConnectView: View {
                     }
                 }
             }
+
+            Text(DaybookCopy.ownership)
+                .font(.system(size: 12.5))
+                .foregroundStyle(DaybookColor.faint)
+                .fixedSize(horizontal: false, vertical: true)
         }
         .frame(maxWidth: 440, alignment: .leading)
         .modifier(Shake(animatableData: CGFloat(shakes)))

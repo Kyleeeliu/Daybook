@@ -90,6 +90,9 @@ enum DaybookCopy {
         #endif
     }
 
+    static let copyright = "Copyright © 2026 Kyle Liu"
+    static let ownership = "You may download and use Daybook for yourself. Stealing it, selling it, or labeling it as your own is not allowed."
+
     static var calendarSettingsURL: URL? {
         #if os(macOS)
         URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Calendars")

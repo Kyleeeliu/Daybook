@@ -225,6 +225,7 @@
 				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = Daybook;
+				INFOPLIST_KEY_NSHumanReadableCopyright = "Copyright (c) 2026 Kyle Liu. Stealing, selling, or labeling Daybook as your own is not allowed.";
 				INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription = "Daybook reads the Google Calendar on this Mac so your classes sit next to your homework.";
 				"INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription[sdk=iphoneos*]" = "Daybook reads the Google Calendar on this iPhone so your classes sit next to your homework.";
 				"INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription[sdk=iphonesimulator*]" = "Daybook reads the Google Calendar on this iPhone so your classes sit next to your homework.";
@@ -265,6 +266,7 @@
 				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = Daybook;
+				INFOPLIST_KEY_NSHumanReadableCopyright = "Copyright (c) 2026 Kyle Liu. Stealing, selling, or labeling Daybook as your own is not allowed.";
 				INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription = "Daybook reads the Google Calendar on this Mac so your classes sit next to your homework.";
 				"INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription[sdk=iphoneos*]" = "Daybook reads the Google Calendar on this iPhone so your classes sit next to your homework.";
 				"INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription[sdk=iphonesimulator*]" = "Daybook reads the Google Calendar on this iPhone so your classes sit next to your homework.";
