@@ -12,6 +12,8 @@ struct CourseGrade: Identifiable, Hashable {
     let mastery: Double?
     /// True when Canvas posts no grade and `score` comes from assignment groups.
     let estimated: Bool
+    /// Where `score` came from. `mastery` is kept even when a percent is also posted, so a class can be read either way.
+    let scoreKind: ScoreKind
     let pointsEarned: Double?
     let pointsPossible: Double?
     /// This class's own letter-grade boundaries from Canvas, highest first. Empty if Canvas could not be asked.
@@ -46,21 +48,22 @@ extension CourseGrade {
         (scale.isEmpty ? GradeBand.canvasDefault : scale).sorted { $0.minPercent > $1.minPercent }
     }
 
-    /// Letter for this class, using the class's own boundaries (or Canvas's posted letter when it has one).
-    var letter: String? {
+    /// Letter for this class. A posted Canvas letter wins. Otherwise the class's own scale is used,
+    /// then the grading scheme's cutoffs when Canvas sent no scale.
+    func letter(using scheme: GradeScheme) -> String? {
         if let grade, !grade.isEmpty { return grade }
         guard let score else { return nil }
+        let canvas = scale.sorted { $0.minPercent > $1.minPercent }
+        let rows = canvas.isEmpty ? scheme.asGradeBands : canvas
         let rounded = (score * 100).rounded() / 100
-        return (bands.first { rounded >= $0.minPercent } ?? bands.last)?.letter
+        return (rows.first { rounded >= $0.minPercent } ?? rows.last)?.letter
     }
 
-    /// GPA for this class on the 4.0 scale. A mastery class's 0–4 outcome average is already on that scale,
-    /// so it is used as the GPA directly; every other class goes by its letter.
+    var letter: String? { letter(using: .standard) }
+
+    /// GPA on the standard scheme, with mastery used only when that is how Canvas graded the class.
     var gradePoints: Double? {
-        if let mastery { return min(max(mastery, 0), CanvasClient.masteryMax) }
-        guard let score else { return nil }
-        if let letter, let points = Format.gradePoints(forLetter: letter) { return points }
-        return Format.gradePoints(for: score)
+        GradeDisplay.points(for: self, source: .automatic, scheme: .standard)
     }
 
     /// For example "A 94%+ · A− 90%+ · B+ 87%+ …"
@@ -179,15 +182,26 @@ struct CanvasClient {
                 masteryAverage: mastery[dto.id],
                 breakdown: breakdowns[dto.id]
             )
+            let outcome = mastery[dto.id]
+            let kind: ScoreKind = if posted != nil {
+                ScoreKind.posted
+            } else if outcome != nil {
+                ScoreKind.mastery
+            } else if choice.estimated {
+                ScoreKind.estimated
+            } else {
+                ScoreKind.none
+            }
             return CourseGrade(
                 id: dto.id,
                 name: cleaned.name,
                 teacher: cleaned.teacher,
                 code: dto.courseCode ?? "",
                 score: choice.score,
-                grade: choice.mastery == nil ? enrollment?.computedCurrentGrade : nil,
-                mastery: choice.mastery,
+                grade: kind == .mastery ? nil : enrollment?.computedCurrentGrade,
+                mastery: outcome,
                 estimated: choice.estimated,
+                scoreKind: kind,
                 pointsEarned: choice.estimated ? choice.breakdown?.earned : nil,
                 pointsPossible: choice.estimated ? choice.breakdown?.possible : nil,
                 scale: scales[dto.id] ?? [],

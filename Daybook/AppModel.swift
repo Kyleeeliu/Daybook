@@ -18,6 +18,12 @@ final class AppModel {
     var error: String?
     var lastUpdated: Date?
     var calendarAccess: CalendarAccess = .unknown
+    var gradeScheme = GradeSettings.scheme {
+        didSet { GradeSettings.scheme = gradeScheme }
+    }
+    var classSources = GradeSettings.sources {
+        didSet { GradeSettings.sources = classSources }
+    }
 
     private var courseOrder: [Int: Int] = [:]
     private let store = EKEventStore()
@@ -141,6 +147,26 @@ final class AppModel {
 
     private func loadEvents() {
         events = SchoolCalendar.events(store: store, past: 14, days: 22)
+    }
+
+    func source(for courseId: Int) -> ClassSource {
+        classSources[courseId] ?? .automatic
+    }
+
+    func setSource(_ source: ClassSource, for courseId: Int) {
+        if source == .automatic {
+            classSources[courseId] = nil
+        } else {
+            classSources[courseId] = source
+        }
+    }
+
+    func shownGrade(_ course: CourseGrade) -> GradeDisplay.Shown {
+        GradeDisplay.shown(course: course, source: source(for: course.id), scheme: gradeScheme)
+    }
+
+    func gradePoints(for course: CourseGrade) -> Double? {
+        GradeDisplay.points(for: course, source: source(for: course.id), scheme: gradeScheme)
     }
 
     func tint(courseId: Int?) -> Color {

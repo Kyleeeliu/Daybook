@@ -172,6 +172,7 @@ struct PillOption<Value: Hashable>: Identifiable {
 struct PillPicker<Value: Hashable>: View {
     let options: [PillOption<Value>]
     @Binding var selection: Value
+    var compact = false
     @Namespace private var namespace
 
     var body: some View {
@@ -184,10 +185,10 @@ struct PillPicker<Value: Hashable>: View {
                     }
                 } label: {
                     Text(option.label)
-                        .font(.system(size: 13, weight: selected ? .semibold : .medium))
+                        .font(.system(size: compact ? 11.5 : 13, weight: selected ? .semibold : .medium))
                         .foregroundStyle(selected ? DaybookColor.paper : DaybookColor.muted)
-                        .padding(.horizontal, 14)
-                        .padding(.vertical, 7)
+                        .padding(.horizontal, compact ? 10 : 14)
+                        .padding(.vertical, compact ? 4 : 7)
                         .background {
                             if selected {
                                 Capsule()
@@ -396,6 +397,11 @@ struct GradeRing: View {
         .frame(width: size, height: size)
         .onAppear {
             withAnimation(.spring(response: 1.1, dampingFraction: 0.86).delay(0.12)) {
+                shown = target
+            }
+        }
+        .onChange(of: value) { _, _ in
+            withAnimation(.spring(response: 0.6, dampingFraction: 0.86)) {
                 shown = target
             }
         }

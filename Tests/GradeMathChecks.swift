@@ -202,4 +202,37 @@ let estimate = GradeChoice.resolve(posted: nil, masteryAverage: nil, breakdown: 
 near("estimate score", estimate.score, 93.33)
 check("estimate flag", estimate.estimated)
 check("no grade at all", GradeChoice.resolve(posted: nil, masteryAverage: nil, breakdown: empty).score == nil)
+
+near("standard A", GradeScheme.standard.points(forPercent: 94), 4)
+near("standard A-", GradeScheme.standard.points(forPercent: 90), 3.7)
+let custom = GradeScheme.parse("A, 93, 4.0\nA-, 90, 3.67\nF, 0, 0")
+near("imported A-", custom?.points(forLetter: "A−") ?? nil, 3.67)
+check("two columns keep the cutoff", GradeScheme.parse("B+ 3.5\nF 0")?.points(forPercent: 87) == 3.5)
+check("junk is rejected", GradeScheme.parse("hello") == nil)
+
+let percentClass = CourseGrade(
+    id: 1, name: "Biology", teacher: nil, code: "",
+    score: 91, grade: "A-", mastery: 3.2, estimated: false, scoreKind: .posted,
+    pointsEarned: nil, pointsPossible: nil, scale: [], breakdown: nil
+)
+near("percent class uses the scheme", GradeDisplay.points(for: percentClass, source: .automatic, scheme: custom ?? .standard), 3.67)
+near("mastery override uses outcomes", GradeDisplay.points(for: percentClass, source: .mastery, scheme: .standard), 3.2)
+check("mastery choice stays selected", GradeDisplay.choice(stored: .mastery, course: percentClass) == .mastery)
+let letterOnly = CourseGrade(
+    id: 3, name: "Math", teacher: nil, code: "",
+    score: 94, grade: "A", mastery: nil, estimated: false, scoreKind: .posted,
+    pointsEarned: nil, pointsPossible: nil, scale: [], breakdown: nil
+)
+near("missing outcomes fall back to the letter", GradeDisplay.points(for: letterOnly, source: .mastery, scheme: .standard), 4)
+let mixed = [
+    GradeDisplay.points(for: letterOnly, source: .percentage, scheme: .standard),
+    GradeDisplay.points(for: percentClass, source: .mastery, scheme: .standard),
+].compactMap { $0 }
+near("mixed classes average into one gpa", mixed.reduce(0, +) / Double(mixed.count), 3.6)
+let outcomes = CourseGrade(
+    id: 2, name: "Seminar", teacher: nil, code: "",
+    score: 85, grade: nil, mastery: 3.4, estimated: false, scoreKind: .mastery,
+    pointsEarned: nil, pointsPossible: nil, scale: [], breakdown: nil
+)
+near("automatic mastery", GradeDisplay.points(for: outcomes, source: .automatic, scheme: .standard), 3.4)
 }

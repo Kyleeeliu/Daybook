@@ -7,8 +7,9 @@ Daybook reads your Canvas account and your device calendar and puts them in one 
 ## Features
 
 - **Homework:** what is due today, this week, overdue or missing, grouped by day, with live countdowns. Tap an assignment to open it in Canvas.
-- **Grades:** your current score in every class, an overall average, and a **GPA**, plus a GPA for each class. Letters follow each class's own grade boundaries from Canvas, not one general scale.
-  - Classes graded on a **0–4 mastery scale** are averaged, and that average is used as the class's GPA directly.
+- **Grades:** your current score in every class, and one **GPA** built from them. Letters follow each class's own grade boundaries from Canvas, not one general scale.
+  - Each class is **Percentage** or **Mastery**. A percentage class adds the points for its letter. A mastery class adds its 0–4 outcome average. Those points average into the total GPA together.
+  - GPA points come from a grading scheme you can edit, paste, or import (`A, 94, 4.0`). A class's own Canvas scale still chooses the letter when Canvas sends one.
   - Classes with no posted grade get an **estimate** from their assignment groups, including weights and drop rules, marked with a ★. A switch controls whether estimates count toward your GPA. Open a class to see each group.
 - **Schedule:** your device calendars laid out **hour by hour**, so every event sits at its real start time and length. Overlapping events share the row, and a live line shows the current time.
 - **Lessons:** the classes that meet on the day you pick. When Canvas has a page for that day, the card leads with the topic. A class with no page still shows, with its time.
@@ -47,7 +48,7 @@ Putting it on an iPhone still uses Xcode. The click-by-click version of both, pl
 ## Good to know
 
 - Daybook only shows what the Canvas API returns. Your school may weight grades, hide totals or use its own scale, so treat the numbers as a guide, not an official record.
-- GPA is unweighted (every class counts equally) on the standard 4.0 scale. Change the points in `Daybook/Format.swift`.
+- GPA is unweighted (every class counts equally). The Grades page starts from a standard 4.0 scale, and **Grading scheme** replaces it with your school's points.
 - It was built against one school's Canvas. Other schools may behave differently, and issues and pull requests are welcome.
 
 ## Contributing
