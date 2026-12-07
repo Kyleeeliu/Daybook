@@ -1,0 +1,534 @@
+import Foundation
+
+struct CourseGrade: Identifiable, Hashable {
+    let id: Int
+    let name: String
+    let teacher: String?
+    let code: String
+    /// Percent. For mastery-graded classes this is the outcome average converted from the 0–4 scale.
+    let score: Double?
+    let grade: String?
+    /// Average of learning outcomes on the 0–4 mastery scale, when the class is graded that way.
+    let mastery: Double?
+    /// True when Canvas posts no grade and `score` was worked out by adding up assignment points.
+    let estimated: Bool
+    let pointsEarned: Double?
+    let pointsPossible: Double?
+}
+
+struct HomeworkItem: Identifiable, Hashable {
+    let id: String
+    let title: String
+    let courseId: Int?
+    let course: String
+    let due: Date?
+    let points: Double?
+    let missing: Bool
+    let url: URL?
+}
+
+struct CanvasSnapshot {
+    let userName: String?
+    let courses: [CourseGrade]
+    let homework: [HomeworkItem]
+}
+
+enum CanvasError: LocalizedError {
+    case unauthorized
+    case message(String)
+
+    var errorDescription: String? {
+        switch self {
+        case .unauthorized:
+            "Canvas rejected the token. Make a new one in Canvas settings."
+        case .message(let text):
+            text
+        }
+    }
+}
+
+/// The school's Canvas address (for example `yourschool.instructure.com`). Not secret, so it lives in UserDefaults.
+enum CanvasHost {
+    static let defaultsKey = "canvasHost"
+
+    static var saved: String? {
+        UserDefaults.standard.string(forKey: defaultsKey)
+    }
+
+    static func save(_ host: String) {
+        UserDefaults.standard.set(host, forKey: defaultsKey)
+    }
+
+    /// Accepts "school.instructure.com", "https://school.instructure.com/courses/1", etc. Returns the bare host.
+    static func normalize(_ raw: String) -> String? {
+        var text = raw.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        guard !text.isEmpty else { return nil }
+        if !text.contains("://") { text = "https://" + text }
+        guard let host = URL(string: text)?.host, host.contains("."), !host.contains(" ") else { return nil }
+        return host
+    }
+}
+
+struct CanvasClient {
+    let token: String
+    let host: String
+    private var base: URL { URL(string: "https://\(host)/api/v1")! }
+
+    func load() async throws -> CanvasSnapshot {
+        async let courses = fetchCourses()
+        async let planner = fetchPlanner()
+        async let missing = fetchMissing()
+        async let user = fetchUserName()
+        let (courseRows, plannerRows, missingRows) = try await (courses, planner, missing)
+        return CanvasSnapshot(
+            userName: await user,
+            courses: courseRows,
+            homework: merge(planner: plannerRows, missing: missingRows, courses: courseRows)
+        )
+    }
+
+    private func fetchUserName() async -> String? {
+        guard let user: UserDTO = try? await getObject("users/self") else { return nil }
+        return user.shortName ?? user.name
+    }
+
+    private func fetchCourses() async throws -> [CourseGrade] {
+        let rows: [CourseDTO] = try await get(
+            "courses",
+            query: [
+                URLQueryItem(name: "enrollment_state", value: "active"),
+                URLQueryItem(name: "include[]", value: "total_scores"),
+                URLQueryItem(name: "per_page", value: "50"),
+            ]
+        )
+        var seen = Set<Int>()
+        let unique = rows.filter { seen.insert($0.id).inserted }
+        let mastery = await fetchMastery(courseIds: unique.map(\.id))
+        let needsEstimate = unique
+            .filter { mastery[$0.id] == nil && postedScore($0) == nil }
+            .map(\.id)
+        let totals = await fetchPointTotals(courseIds: needsEstimate)
+        return unique.map { dto in
+            let enrollment = dto.enrollments?.first { isStudent($0.type) && $0.computedCurrentScore?.value != nil }
+                ?? dto.enrollments?.first { isStudent($0.type) }
+            let cleaned = Self.clean(dto.name)
+            let average = mastery[dto.id]
+            let posted = enrollment?.computedCurrentScore?.value
+            let total = average == nil && posted == nil ? totals[dto.id] : nil
+            return CourseGrade(
+                id: dto.id,
+                name: cleaned.name,
+                teacher: cleaned.teacher,
+                code: dto.courseCode ?? "",
+                score: average.map { $0 / Self.masteryMax * 100 } ?? posted ?? total.map { $0.earned / $0.possible * 100 },
+                grade: average == nil ? enrollment?.computedCurrentGrade : nil,
+                mastery: average,
+                estimated: total != nil,
+                pointsEarned: total?.earned,
+                pointsPossible: total?.possible
+            )
+        }
+        .sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
+    }
+
+    private func postedScore(_ dto: CourseDTO) -> Double? {
+        dto.enrollments?.first { isStudent($0.type) && $0.computedCurrentScore?.value != nil }?
+            .computedCurrentScore?.value
+    }
+
+    private struct PointTotal {
+        let earned: Double
+        let possible: Double
+    }
+
+    /// For classes where Canvas posts no grade: add up the points from every graded assignment.
+    private func fetchPointTotals(courseIds: [Int]) async -> [Int: PointTotal] {
+        await withTaskGroup(of: (Int, PointTotal?).self) { group in
+            for id in courseIds {
+                group.addTask { (id, try? await self.pointTotal(courseId: id)) }
+            }
+            var result: [Int: PointTotal] = [:]
+            for await (id, value) in group {
+                if let value { result[id] = value }
+            }
+            return result
+        }
+    }
+
+    private func pointTotal(courseId: Int) async throws -> PointTotal? {
+        let rows: [GradedAssignmentDTO] = try await get(
+            "courses/\(courseId)/assignments",
+            query: [
+                URLQueryItem(name: "include[]", value: "submission"),
+                URLQueryItem(name: "per_page", value: "100"),
+            ]
+        )
+        var earned = 0.0
+        var possible = 0.0
+        for row in rows {
+            if row.omitFromFinalGrade == true { continue }
+            guard let submission = row.submission,
+                  submission.excused != true,
+                  submission.workflowState == "graded",
+                  let score = submission.score?.value else { continue }
+            earned += score
+            possible += row.pointsPossible?.value ?? 0
+        }
+        guard possible > 0 else { return nil }
+        return PointTotal(earned: earned, possible: possible)
+    }
+
+    static let masteryMax = 4.0
+
+    /// Learning-outcome averages for every course that uses mastery grading. Mirrors the school's
+    /// "Average of Outcomes" rule: the mean of the student's rollup scores for that course.
+    private func fetchMastery(courseIds: [Int]) async -> [Int: Double] {
+        await withTaskGroup(of: (Int, Double?).self) { group in
+            for id in courseIds {
+                group.addTask { (id, try? await self.masteryAverage(courseId: id)) }
+            }
+            var result: [Int: Double] = [:]
+            for await (id, value) in group {
+                if let value { result[id] = value }
+            }
+            return result
+        }
+    }
+
+    private func masteryAverage(courseId: Int) async throws -> Double? {
+        let (data, _) = try await send(
+            endpoint("courses/\(courseId)/outcome_rollups", query: [URLQueryItem(name: "user_ids[]", value: "self")])
+        )
+        let body = try JSONDecoder().decode(RollupsDTO.self, from: data)
+        guard let first = body.rollups.first else { return nil }
+        let values = first.scores.compactMap { $0.score?.value }
+        guard !values.isEmpty else { return nil }
+        return values.reduce(0, +) / Double(values.count)
+    }
+
+    private func fetchPlanner() async throws -> [PlannerDTO] {
+        let start = Calendar.current.startOfDay(for: Date())
+        let end = Calendar.current.date(byAdding: .day, value: 14, to: start) ?? start
+        return try await get(
+            "planner/items",
+            query: [
+                URLQueryItem(name: "start_date", value: iso(start)),
+                URLQueryItem(name: "end_date", value: iso(end)),
+                URLQueryItem(name: "filter", value: "incomplete_items"),
+                URLQueryItem(name: "per_page", value: "50"),
+            ]
+        )
+    }
+
+    private func fetchMissing() async throws -> [AssignmentDTO] {
+        try await get("users/self/missing_submissions", query: [URLQueryItem(name: "per_page", value: "50")])
+    }
+
+    private func merge(planner: [PlannerDTO], missing: [AssignmentDTO], courses: [CourseGrade]) -> [HomeworkItem] {
+        let names = Dictionary(uniqueKeysWithValues: courses.map { ($0.id, $0.name) })
+        var items: [HomeworkItem] = []
+        var seen = Set<String>()
+
+        for row in missing {
+            let key = "\(row.courseId ?? 0)-\(row.id)"
+            guard seen.insert(key).inserted else { continue }
+            items.append(
+                HomeworkItem(
+                    id: "missing-\(key)",
+                    title: row.name,
+                    courseId: row.courseId,
+                    course: names[row.courseId ?? -1] ?? "Class",
+                    due: parseDate(row.dueAt),
+                    points: row.pointsPossible?.value,
+                    missing: true,
+                    url: absolute(row.htmlUrl)
+                )
+            )
+        }
+
+        for row in planner {
+            if row.plannableType == "announcement" || row.plannableType == "calendar_event" { continue }
+            guard let title = row.plannable?.title ?? row.plannable?.name else { continue }
+            let key = "\(row.courseId ?? 0)-\(row.plannableId ?? title.hashValue)"
+            if seen.contains(key) { continue }
+            if row.submissions?.submitted == true { continue }
+            seen.insert(key)
+            let due = parseDate(row.plannable?.dueAt) ?? parseDate(row.plannableDate)
+            items.append(
+                HomeworkItem(
+                    id: "plan-\(key)",
+                    title: title,
+                    courseId: row.courseId,
+                    course: names[row.courseId ?? -1] ?? row.contextName.map { Self.clean($0).name } ?? "Class",
+                    due: due,
+                    points: row.plannable?.pointsPossible?.value,
+                    missing: row.submissions?.missing == true,
+                    url: absolute(row.htmlUrl)
+                )
+            )
+        }
+
+        return items.sorted { ($0.due ?? .distantFuture) < ($1.due ?? .distantFuture) }
+    }
+
+    static func clean(_ raw: String) -> (name: String, teacher: String?) {
+        let base = raw.components(separatedBy: "  ").first ?? raw
+        let terms: Set<String> = ["fall", "spring", "winter", "summer"]
+        var kept: [String] = []
+        var teacher: String?
+        for word in base.split(separator: " ").map(String.init) {
+            let letters = word.filter(\.isLetter)
+            let roman = !letters.isEmpty && letters.allSatisfy { "IVXLC".contains($0) }
+            if letters.count >= 3, letters == letters.uppercased(), !roman {
+                teacher = word.capitalized
+                continue
+            }
+            if terms.contains(word.lowercased()) { continue }
+            kept.append(word)
+        }
+        let name = kept.joined(separator: " ")
+        return (name.isEmpty ? base : name, teacher)
+    }
+
+    private func endpoint(_ path: String, query: [URLQueryItem] = []) -> URL {
+        var url = base
+        for part in path.split(separator: "/") {
+            url.append(path: String(part))
+        }
+        if !query.isEmpty { url.append(queryItems: query) }
+        return url
+    }
+
+    private func send(_ url: URL) async throws -> (Data, HTTPURLResponse?) {
+        var request = URLRequest(url: url)
+        request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        let (data, response) = try await URLSession.shared.data(for: request)
+        let http = response as? HTTPURLResponse
+        let status = http?.statusCode ?? 0
+        if status == 401 { throw CanvasError.unauthorized }
+        guard (200..<300).contains(status) else {
+            throw CanvasError.message("Canvas returned status \(status).")
+        }
+        return (data, http)
+    }
+
+    private func getObject<T: Decodable>(_ path: String) async throws -> T {
+        let (data, _) = try await send(endpoint(path))
+        return try JSONDecoder().decode(T.self, from: data)
+    }
+
+    private func get<T: Decodable>(_ path: String, query: [URLQueryItem]) async throws -> [T] {
+        var page = endpoint(path, query: query)
+        var all: [T] = []
+        for _ in 0..<6 {
+            let (data, response) = try await send(page)
+            all.append(contentsOf: try JSONDecoder().decode([T].self, from: data))
+            guard let next = nextLink(response?.value(forHTTPHeaderField: "Link")) else { break }
+            page = next
+        }
+        return all
+    }
+
+    private func nextLink(_ header: String?) -> URL? {
+        guard let header else { return nil }
+        for part in header.split(separator: ",") {
+            let piece = part.split(separator: ";").map { $0.trimmingCharacters(in: .whitespaces) }
+            guard piece.count >= 2, piece[1].contains("rel=\"next\"") else { continue }
+            let raw = piece[0].trimmingCharacters(in: CharacterSet(charactersIn: "<>"))
+            guard let url = URL(string: raw), url.host == host else { return nil }
+            return url
+        }
+        return nil
+    }
+
+    private func absolute(_ path: String?) -> URL? {
+        guard let path, !path.isEmpty else { return nil }
+        if let url = URL(string: path), url.scheme != nil { return url }
+        return URL(string: "https://\(host)")?.appending(path: path)
+    }
+
+    private func isStudent(_ type: String?) -> Bool {
+        (type ?? "").localizedCaseInsensitiveContains("student")
+    }
+}
+
+private struct UserDTO: Decodable {
+    let name: String?
+    let shortName: String?
+
+    enum CodingKeys: String, CodingKey {
+        case name
+        case shortName = "short_name"
+    }
+}
+
+private struct CourseDTO: Decodable {
+    let id: Int
+    let name: String
+    let courseCode: String?
+    let enrollments: [EnrollmentDTO]?
+
+    enum CodingKeys: String, CodingKey {
+        case id, name, enrollments
+        case courseCode = "course_code"
+    }
+}
+
+private struct EnrollmentDTO: Decodable {
+    let type: String?
+    let computedCurrentScore: FlexNumber?
+    let computedCurrentGrade: String?
+
+    enum CodingKeys: String, CodingKey {
+        case type
+        case computedCurrentScore = "computed_current_score"
+        case computedCurrentGrade = "computed_current_grade"
+    }
+}
+
+private struct GradedAssignmentDTO: Decodable {
+    let pointsPossible: FlexNumber?
+    let omitFromFinalGrade: Bool?
+    let submission: GradedSubmissionDTO?
+
+    enum CodingKeys: String, CodingKey {
+        case submission
+        case pointsPossible = "points_possible"
+        case omitFromFinalGrade = "omit_from_final_grade"
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        pointsPossible = try? container.decodeIfPresent(FlexNumber.self, forKey: .pointsPossible)
+        omitFromFinalGrade = try? container.decodeIfPresent(Bool.self, forKey: .omitFromFinalGrade)
+        submission = try? container.decodeIfPresent(GradedSubmissionDTO.self, forKey: .submission)
+    }
+}
+
+private struct GradedSubmissionDTO: Decodable {
+    let score: FlexNumber?
+    let workflowState: String?
+    let excused: Bool?
+
+    enum CodingKeys: String, CodingKey {
+        case score, excused
+        case workflowState = "workflow_state"
+    }
+}
+
+private struct RollupsDTO: Decodable {
+    let rollups: [RollupDTO]
+}
+
+private struct RollupDTO: Decodable {
+    let scores: [OutcomeScoreDTO]
+}
+
+private struct OutcomeScoreDTO: Decodable {
+    let score: FlexNumber?
+}
+
+private struct PlannerDTO: Decodable {
+    let courseId: Int?
+    let contextName: String?
+    let plannableId: Int?
+    let plannableType: String?
+    let plannableDate: String?
+    let htmlUrl: String?
+    let plannable: PlannableDTO?
+    let submissions: SubmissionDTO?
+
+    enum CodingKeys: String, CodingKey {
+        case plannable, submissions
+        case courseId = "course_id"
+        case contextName = "context_name"
+        case plannableId = "plannable_id"
+        case plannableType = "plannable_type"
+        case plannableDate = "plannable_date"
+        case htmlUrl = "html_url"
+    }
+}
+
+private struct PlannableDTO: Decodable {
+    let title: String?
+    let name: String?
+    let dueAt: String?
+    let pointsPossible: FlexNumber?
+
+    enum CodingKeys: String, CodingKey {
+        case title, name
+        case dueAt = "due_at"
+        case pointsPossible = "points_possible"
+    }
+}
+
+private struct SubmissionDTO: Decodable {
+    let submitted: Bool?
+    let missing: Bool?
+
+    init(from decoder: Decoder) throws {
+        if let container = try? decoder.container(keyedBy: CodingKeys.self) {
+            submitted = try? container.decodeIfPresent(Bool.self, forKey: .submitted)
+            missing = try? container.decodeIfPresent(Bool.self, forKey: .missing)
+        } else {
+            submitted = nil
+            missing = nil
+        }
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case submitted, missing
+    }
+}
+
+private struct AssignmentDTO: Decodable {
+    let id: Int
+    let courseId: Int?
+    let name: String
+    let dueAt: String?
+    let pointsPossible: FlexNumber?
+    let htmlUrl: String?
+
+    enum CodingKeys: String, CodingKey {
+        case id, name
+        case courseId = "course_id"
+        case dueAt = "due_at"
+        case pointsPossible = "points_possible"
+        case htmlUrl = "html_url"
+    }
+}
+
+private struct FlexNumber: Decodable {
+    let value: Double?
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.singleValueContainer()
+        if container.decodeNil() {
+            value = nil
+        } else if let number = try? container.decode(Double.self) {
+            value = number
+        } else if let number = try? container.decode(Int.self) {
+            value = Double(number)
+        } else if let text = try? container.decode(String.self) {
+            value = Double(text)
+        } else {
+            value = nil
+        }
+    }
+}
+
+func parseDate(_ string: String?) -> Date? {
+    guard let string, !string.isEmpty else { return nil }
+    let withFraction = ISO8601DateFormatter()
+    withFraction.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+    if let date = withFraction.date(from: string) { return date }
+    let plain = ISO8601DateFormatter()
+    plain.formatOptions = [.withInternetDateTime]
+    return plain.date(from: string)
+}
+
+private func iso(_ date: Date) -> String {
+    let formatter = ISO8601DateFormatter()
+    formatter.formatOptions = [.withInternetDateTime]
+    return formatter.string(from: date)
+}

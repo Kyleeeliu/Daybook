@@ -1,0 +1,203 @@
+# Daybook setup guide
+
+This guide takes you from a fresh clone to Daybook running on your Mac or iPhone. It should take about 10 minutes.
+
+Daybook has no server and no account. It talks straight from your device to your school's Canvas, and reads your calendar from the device itself.
+
+## What you need
+
+| Requirement | Notes |
+|---|---|
+| A Mac | Daybook is built with Xcode, so you need macOS to build it. |
+| Xcode | Built and tested with Xcode 26.2. Older versions may work but are untested. Install it from the App Store. |
+| A Canvas student account | Your school must let students create access tokens (see [Step 1](#step-1-create-a-canvas-access-token)). |
+| An Apple ID | A free one is enough to run the app on your own devices. |
+
+The app targets **iOS 17** and **macOS 14** or newer.
+
+## Step 1: Create a Canvas access token
+
+The token is how Daybook proves to Canvas that it is you. Treat it like a password.
+
+1. Log in to Canvas on the web (for example `https://yourschool.instructure.com`).
+2. Click **Account**, then **Settings**.
+3. Scroll to **Approved Integrations** and click **+ New Access Token**.
+4. Set **Purpose** to `Daybook`. Leave the expiry blank, or pick a date if your school requires one.
+5. Click **Generate Token** and **copy the token right away**. Canvas only shows it once.
+
+Also note your school's Canvas address, which is the part of the URL before the first `/`, such as `yourschool.instructure.com`. You will enter it in the app.
+
+> **No "New Access Token" button?** Some schools turn off manual tokens for students. If you do not see the button, Daybook cannot connect to that school. Ask your school's Canvas admin whether they can enable it.
+
+## Step 2: Get the code
+
+```sh
+git clone https://github.com/<your-username>/Daybook.git
+cd Daybook
+open Daybook.xcodeproj
+```
+
+Replace `<your-username>` with the account the project is published under.
+
+## Step 3: Set up signing in Xcode
+
+Xcode needs to know who you are before it will install an app.
+
+1. In the Xcode sidebar, click the blue **Daybook** project, then the **Daybook** target.
+2. Open the **Signing & Capabilities** tab.
+3. Tick **Automatically manage signing** and choose your **Team**. If none is listed, add your Apple ID under **Xcode → Settings → Accounts**.
+4. Change the **Bundle Identifier** to something unique to you, for example `com.yourname.daybook`. The default belongs to the original author, so Apple will refuse it for your account.
+
+The same target builds for iPhone, iPad and Mac, so you only do this once.
+
+## Step 4: Run it
+
+### On your Mac
+
+1. Pick **My Mac** in the run destination menu at the top of Xcode.
+2. Press **Run** (⌘R).
+
+### On your iPhone
+
+1. Plug in your iPhone, unlock it, and tap **Trust** if asked.
+2. On the iPhone, turn on **Settings → Privacy & Security → Developer Mode**, then restart when prompted.
+3. Pick your iPhone in the run destination menu and press **Run** (⌘R).
+4. The first launch may say "Untrusted Developer". Go to **Settings → General → VPN & Device Management**, tap your Apple ID, and tap **Trust**.
+
+With a free Apple ID, apps you install this way stop opening after 7 days. Run it from Xcode again to renew it.
+
+### In the iPhone simulator (no phone needed)
+
+Pick any iPhone simulator in the run destination menu and press **Run**. The simulator works for trying the app, but a signed build is better for the Keychain (see [Troubleshooting](#troubleshooting)).
+
+### From the command line (optional)
+
+Mac:
+
+```sh
+xcodebuild -project Daybook.xcodeproj -scheme Daybook \
+  -destination 'platform=macOS,arch=arm64' \
+  -derivedDataPath .derived build
+open .derived/Build/Products/Debug/Daybook.app
+```
+
+iPhone simulator (find an ID with `xcrun simctl list devices`):
+
+```sh
+xcodebuild -project Daybook.xcodeproj -scheme Daybook \
+  -destination 'platform=iOS Simulator,id=<SIMULATOR-ID>' \
+  -derivedDataPath .derived-ios CODE_SIGNING_ALLOWED=NO build
+```
+
+## Step 5: Connect to Canvas
+
+On first launch Daybook shows the welcome screen.
+
+1. Enter your **school's Canvas address**, for example `yourschool.instructure.com`. Pasting a full link is fine.
+2. Paste your **access token** from Step 1.
+3. Click **Connect**.
+
+If it works you land on the Homework page. The token goes into your device Keychain and the address is remembered, so you will not be asked again. You can sign out any time from the menu in the sidebar (Mac) or the avatar (iPhone).
+
+## Step 6: Allow your calendar
+
+Open the **Schedule** page and click **Allow calendar access**. Daybook then shows every calendar on the device, the same ones Apple's Calendar app uses, laid out hour by hour.
+
+To see a Google, school or other calendar, add the account to your device first:
+
+- **Mac:** System Settings → Internet Accounts → Add Account
+- **iPhone:** Settings → Calendar → Accounts → Add Account
+
+If you pressed "Don't Allow" earlier, turn it back on:
+
+- **Mac:** System Settings → Privacy & Security → Calendars → Daybook
+- **iPhone:** Settings → Daybook → Calendars
+
+Your calendar is read on the device and never leaves it.
+
+## How Daybook works out your grades
+
+- **Normal classes:** it shows the score Canvas reports.
+- **Mastery classes (scored out of 4):** if a class grades by learning outcomes, Daybook averages the outcome scores, shows it as "Mastery 3.40 of 4", and converts it to a percentage (3.40 ÷ 4 = 85%).
+- **Estimated grades (★):** if Canvas posts no grade for a class, Daybook adds up the points from every graded assignment. These are marked with a star, and a switch on the Grades page decides whether they count toward your GPA.
+- **GPA:** unweighted, each class counts equally, on the standard 4.0 scale.
+
+| Percent | Letter | Points |
+|---|---|---|
+| 93 and up | A / A+ | 4.0 |
+| 90–92 | A− | 3.7 |
+| 87–89 | B+ | 3.3 |
+| 83–86 | B | 3.0 |
+| 80–82 | B− | 2.7 |
+| 77–79 | C+ | 2.3 |
+| 73–76 | C | 2.0 |
+| 70–72 | C− | 1.7 |
+| 67–69 | D+ | 1.3 |
+| 60–66 | D | 1.0 |
+| below 60 | F | 0.0 |
+
+Your school may convert mastery scores differently, or weight classes by credits. These numbers are a guide, not an official record. To change the scale, edit `gradePoints(for:)` and `letter(for:)` in `Daybook/Format.swift`.
+
+## Keyboard shortcuts (Mac)
+
+| Keys | Action |
+|---|---|
+| ⌘1, ⌘2, ⌘3 | Homework, Grades, Schedule |
+| ⌘R | Refresh |
+| ⌘← and ⌘→ | Previous and next day on the schedule |
+| ⌘T | Jump to today |
+
+## Troubleshooting
+
+**"Canvas rejected the token."**
+The token is wrong, expired or was deleted. Make a new one (Step 1) and paste it again. Check that the address matches the school you logged in to.
+
+**"Enter your school's Canvas address."**
+The address field is empty or not a web address. Use the form `yourschool.instructure.com`.
+
+**I have to paste the token again after every build.**
+Builds signed with a temporary identity cannot reuse the Keychain item. Sign with your own Team (Step 3) and this stops. Unsigned simulator builds can also fail to save the token at all, with a Keychain error such as `-34018`.
+
+**The schedule is empty.**
+Make sure calendar access is allowed (Step 6) and that the account is added on the device. Daybook shows the next 14 days.
+
+**A class shows "No grade posted yet".**
+Canvas has no grade and no graded assignments for it yet. It gets a star as soon as something is graded.
+
+**Grades look different from Canvas.**
+Canvas can hide totals, weight assignment groups, or use a custom scale. Daybook only uses what the Canvas API returns.
+
+**Xcode says the bundle identifier is not available.**
+Change it to something unique (Step 3).
+
+## Your privacy
+
+- The token is stored only in your device Keychain.
+- It is only ever sent to the Canvas address you entered, over HTTPS.
+- There is no server, analytics or tracking.
+- Calendar events are read locally and are not uploaded.
+- To remove everything, sign out in the app, then delete the app. You can also delete the token in Canvas under Approved Integrations.
+
+Never commit a token to Git or share a screenshot that shows one.
+
+## Project layout
+
+```
+Daybook/
+  DaybookApp.swift     App entry point and Mac menu commands
+  RootView.swift       Sidebar (Mac), tab bar (iPhone), page switching
+  ConnectView.swift    Welcome and sign-in screen
+  HomeworkView.swift   Homework page
+  GradesView.swift     Grades, GPA and the estimate toggle
+  ScheduleView.swift   Day strip, side panel and schedule page
+  DayTimeline.swift    The hour-by-hour timeline layout
+  CanvasClient.swift   Canvas API calls (courses, planner, mastery, points)
+  SchoolCalendar.swift Calendar reading with EventKit
+  AppModel.swift       App state shared by all pages
+  Keychain.swift       Secure token storage
+  Format.swift         Dates, letters and GPA points
+  Theme.swift          Colors and animation settings
+  Components.swift     Shared interface pieces
+```
+
+Next: see the [README](README.md) for an overview.

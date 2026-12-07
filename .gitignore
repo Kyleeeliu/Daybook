@@ -1,0 +1,11 @@
+.derived/
+.derived-ios/
+DerivedData/
+build/
+xcuserdata/
+*.xcuserstate
+.DS_Store
+.env
+.env.*
+*.xcarchive
+*.ipa
