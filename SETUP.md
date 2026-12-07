@@ -1,6 +1,6 @@
 # Daybook setup guide
 
-This guide takes you from a fresh clone to Daybook running on your Mac or iPhone. It should take about 10 minutes.
+On a Mac, download **Daybook.app.zip** from the [latest release](https://github.com/Kyleeeliu/Daybook/releases/latest), unzip it, and move **Daybook** to Applications. The first open needs a right-click → **Open**, then **Open** again, because the app is not from the App Store. This guide is the longer version: creating the Canvas token, building from source, and installing on an iPhone.
 
 Daybook has no server and no account. It talks straight from your device to your school's Canvas, and reads your calendar from the device itself.
 
@@ -8,8 +8,8 @@ Daybook has no server and no account. It talks straight from your device to your
 
 | Requirement | Notes |
 |---|---|
-| A Mac | Daybook is built with Xcode, so you need macOS to build it. |
-| Xcode | Built and tested with Xcode 26.2. Older versions may work but are untested. Install it from the App Store. |
+| A Mac | The downloaded app runs on macOS 14 or newer. Building it yourself needs Xcode. |
+| Xcode, only if you build it | Built and tested with Xcode 26.2. Older versions may work but are untested. Install it from the App Store. |
 | A Canvas student account | Your school must let students create access tokens (see [Step 1](#step-1-create-a-canvas-access-token)). |
 | An Apple ID | A free one is enough to run the app on your own devices. |
 
@@ -31,13 +31,21 @@ Also note your school's Canvas address, which is the part of the URL before the 
 
 ## Step 2: Get the code
 
+Skip this step if you downloaded the app from Releases. To build it yourself:
+
 ```sh
-git clone https://github.com/<your-username>/Daybook.git
+git clone https://github.com/Kyleeeliu/Daybook.git
 cd Daybook
-open Daybook.xcodeproj
+./install
 ```
 
-Replace `<your-username>` with the account the project is published under.
+`./install` builds the Mac app, puts it in your Applications folder, and opens it. You can skip the signing steps below if that is all you need.
+
+To build from Xcode instead, or to run it on an iPhone, open the project:
+
+```sh
+open Daybook.xcodeproj
+```
 
 ## Step 3: Set up signing in Xcode
 
@@ -119,7 +127,7 @@ Your calendar is read on the device and never leaves it.
 
 - **Normal classes:** it shows the score Canvas reports.
 - **Mastery classes (scored out of 4):** if a class grades by learning outcomes, Daybook averages the outcome scores and shows it as "Mastery 3.40 of 4". That number is the class's **GPA** directly, since it is already on a 4.0 scale. For the percentage and letter shown on the card it is also converted to a percentage (3.40 ÷ 4 = 85%).
-- **Estimated grades (★):** if Canvas posts no grade for a class, Daybook adds up the points from every graded assignment. These are marked with a star, and a switch on the Grades page decides whether they count toward your GPA.
+- **Estimated grades (★):** if Canvas posts no grade for a class, Daybook totals each assignment group, applies the teacher's drop rules, and uses group weights when the class has them. Ungraded work is left out. These are marked with a star, and a switch on the Grades page decides whether they count toward your GPA. Open a class to see the groups. When Canvas has posted a score, that score stays on the card, and the same view shows what the groups add up to beside it.
 - **Each class uses its own grade boundaries.** Canvas can give every class a different scale (for example an A might start at 94% in one class and 87.5% in another). Daybook reads each class's scale from Canvas, so the letter on every card matches that class. Hover over a letter on the Mac to see the full scale. If Canvas can't provide one, Daybook falls back to Canvas's default scale (A 94, A− 90, B+ 87, B 84, B− 80, C+ 77, C 74, C− 70, D+ 67, D 64, D− 61).
 - **GPA per class:** every card shows that class's GPA, worked out from its letter.
 - **Overall GPA:** the unweighted average of the class GPAs, so every class counts equally.
@@ -145,9 +153,9 @@ Mastery classes skip the table: their 0–4 average is the GPA. The letter on th
 
 | Keys | Action |
 |---|---|
-| ⌘1, ⌘2, ⌘3 | Homework, Grades, Schedule |
+| ⌘1, ⌘2, ⌘3, ⌘4 | Homework, Grades, Lessons, Schedule |
 | ⌘R | Refresh |
-| ⌘← and ⌘→ | Previous and next day on the schedule |
+| ⌘← and ⌘→ | Previous and next day on Lessons and Schedule |
 | ⌘T | Jump to today |
 
 ## Troubleshooting
@@ -159,7 +167,7 @@ The token is wrong, expired or was deleted. Make a new one (Step 1) and paste it
 The address field is empty or not a web address. Use the form `yourschool.instructure.com`.
 
 **I have to paste the token again after every build.**
-Builds signed with a temporary identity cannot reuse the Keychain item. Sign with your own Team (Step 3) and this stops. Unsigned simulator builds can also fail to save the token at all, with a Keychain error such as `-34018`.
+A copy you installed with `./install` keeps the token in a private file when macOS refuses the Keychain, so opening the app again should not ask. Builds signed with a temporary Xcode identity cannot reuse the Keychain item. Sign with your own Team (Step 3) and this stops. Unsigned simulator builds can also fail to save the token at all, with a Keychain error such as `-34018`.
 
 **The schedule is empty.**
 Make sure calendar access is allowed (Step 6) and that the account is added on the device. Daybook shows the next 14 days.
@@ -175,7 +183,7 @@ Change it to something unique (Step 3).
 
 ## Your privacy
 
-- The token is stored only in your device Keychain.
+- The token is stored on the device: in the Keychain, or in a private Application Support file if the Keychain will not take it. Sign out to delete it.
 - It is only ever sent to the Canvas address you entered, over HTTPS.
 - There is no server, analytics or tracking.
 - Calendar events are read locally and are not uploaded.
@@ -193,12 +201,15 @@ Daybook/
   HomeworkView.swift   Homework page
   GradesView.swift     Grades, GPA and the estimate toggle
   ScheduleView.swift   Day strip, side panel and schedule page
+  LessonsView.swift    What each class is covering, by day
+  LessonPlan.swift     Which Canvas pages belong to which day
   DayTimeline.swift    The hour-by-hour timeline layout
   CanvasClient.swift   Canvas API calls (courses, planner, mastery, points)
   SchoolCalendar.swift Calendar reading with EventKit
   AppModel.swift       App state shared by all pages
   Keychain.swift       Secure token storage
   Format.swift         Dates, letters and GPA points
+  GradeMath.swift      Assignment-group totals, weights and drop rules
   Theme.swift          Colors and animation settings
   Components.swift     Shared interface pieces
 ```

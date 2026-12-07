@@ -9,18 +9,28 @@ Daybook reads your Canvas account and your device calendar and puts them in one 
 - **Homework:** what is due today, this week, overdue or missing, grouped by day, with live countdowns. Tap an assignment to open it in Canvas.
 - **Grades:** your current score in every class, an overall average, and a **GPA**, plus a GPA for each class. Letters follow each class's own grade boundaries from Canvas, not one general scale.
   - Classes graded on a **0–4 mastery scale** are averaged, and that average is used as the class's GPA directly.
-  - Classes with no posted grade get an **estimate** from their assignment points, marked with a ★. A switch controls whether estimates count toward your GPA.
+  - Classes with no posted grade get an **estimate** from their assignment groups, including weights and drop rules, marked with a ★. A switch controls whether estimates count toward your GPA. Open a class to see each group.
 - **Schedule:** your device calendars laid out **hour by hour**, so every event sits at its real start time and length. Overlapping events share the row, and a live line shows the current time.
+- **Lessons:** the classes that meet on the day you pick. When Canvas has a page for that day, the card leads with the topic. A class with no page still shows, with its time.
 - **Made for each device:** a sidebar, keyboard shortcuts and hover effects on Mac, and a tab bar and swipe gestures on iPhone. Light and dark mode both work.
 
-## Quick start
+## Install on a Mac
 
-1. Make a Canvas access token (Canvas → Account → Settings → **+ New Access Token**).
-2. Open `Daybook.xcodeproj` in Xcode and pick your signing Team and a unique bundle identifier.
-3. Run on **My Mac**, your iPhone, or a simulator.
-4. Enter your school's Canvas address (like `yourschool.instructure.com`) and paste the token.
+Download **Daybook.app.zip** from the [latest release](https://github.com/Kyleeeliu/Daybook/releases/latest). Unzip it, and move **Daybook** into your Applications folder. The first time you open it, macOS will refuse because the app is not from the App Store: right-click the app, choose **Open**, then choose **Open** again.
 
-The full walkthrough, with troubleshooting, is in **[SETUP.md](SETUP.md)**.
+Then, in Canvas, go to Account → Settings → **+ New Access Token**, and paste that token into the app with your school's address (`yourschool.instructure.com`). If you do not see **New Access Token**, your school has turned tokens off and Daybook cannot connect.
+
+To build it yourself instead, Xcode has to be installed (the App Store copy is fine). You do not have to open the project.
+
+```sh
+git clone https://github.com/Kyleeeliu/Daybook.git
+cd Daybook
+./install
+```
+
+The first build takes a few minutes. Daybook lands in your **Applications** folder and opens. `./package` builds the same app and writes `dist/Daybook.app.zip`, which is the file attached to a release.
+
+Putting it on an iPhone still uses Xcode. The click-by-click version of both, plus troubleshooting, is in **[SETUP.md](SETUP.md)**.
 
 ## Requirements
 
@@ -30,7 +40,7 @@ The full walkthrough, with troubleshooting, is in **[SETUP.md](SETUP.md)**.
 
 ## Privacy
 
-- Your token stays in the device Keychain and is only sent to the Canvas address you enter, over HTTPS.
+- Your token stays on the device and is only sent to the Canvas address you enter, over HTTPS. Daybook keeps it in the Keychain. If macOS will not accept the Keychain entry (a self-installed Mac build often has no signing team), it keeps the token in a private file under Application Support instead, readable only by your account.
 - Calendar events are read on the device and never uploaded.
 - No analytics, no tracking, no third-party services.
 

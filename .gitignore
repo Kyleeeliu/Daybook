@@ -2,6 +2,7 @@
 .derived-ios/
 DerivedData/
 build/
+dist/
 xcuserdata/
 *.xcuserstate
 .DS_Store

@@ -11,6 +11,8 @@ final class AppModel {
     var userName: String?
     var courses: [CourseGrade] = []
     var homework: [HomeworkItem] = []
+    var lessons: [ClassLesson] = []
+    var lessonNotes: [String: String] = [:]
     var events: [ScheduleEvent] = []
     var loading = false
     var error: String?
@@ -84,6 +86,8 @@ final class AppModel {
         userName = nil
         courses = []
         homework = []
+        lessons = []
+        lessonNotes = [:]
         lastUpdated = nil
         error = nil
     }
@@ -108,6 +112,8 @@ final class AppModel {
         courses = result.courses
         courseOrder = Dictionary(uniqueKeysWithValues: result.courses.enumerated().map { ($1.id, $0) })
         homework = result.homework
+        lessons = result.lessons
+        lessonNotes = [:]
         userName = result.userName
         lastUpdated = Date()
     }
@@ -134,7 +140,7 @@ final class AppModel {
     }
 
     private func loadEvents() {
-        events = SchoolCalendar.events(store: store)
+        events = SchoolCalendar.events(store: store, past: 14, days: 22)
     }
 
     func tint(courseId: Int?) -> Color {
@@ -143,12 +149,12 @@ final class AppModel {
     }
 
     func course(for event: ScheduleEvent) -> CourseGrade? {
-        let title = event.displayTitle.lowercased()
-        guard title.count >= 4 else { return nil }
-        return courses.first { course in
-            let name = course.name.lowercased()
-            return title.contains(name) || name.contains(title)
-        }
+        let hit = CourseMatch.match(
+            title: event.displayTitle,
+            courses: courses.map { CourseMatch.Course(id: $0.id, name: $0.name, code: $0.code) }
+        )
+        guard let hit else { return nil }
+        return courses.first { $0.id == hit.id }
     }
 
     func tint(for event: ScheduleEvent) -> Color {
@@ -160,6 +166,57 @@ final class AppModel {
         let end = Calendar.current.date(byAdding: .day, value: 1, to: start) ?? start
         let hits = events.filter { $0.start < end && $0.displayEnd > start }
         return (hits.filter { !$0.isAllDay }, hits.filter(\.isAllDay))
+    }
+
+    func dayPlan(on day: Date) -> [DayClass] {
+        let known = calendarAccess == .allowed
+        let meetings = events.compactMap { event -> ClassMeeting? in
+            guard !event.isAllDay, let course = course(for: event) else { return nil }
+            return ClassMeeting(
+                courseId: course.id,
+                day: Calendar.current.startOfDay(for: event.start),
+                start: event.start,
+                end: event.displayEnd
+            )
+        }
+        return LessonPlan.dayPlan(
+            courses: courses.map { (id: $0.id, name: $0.name) },
+            lessons: lessons,
+            meetings: meetings,
+            on: day,
+            calendarKnown: known
+        )
+    }
+
+    func lessons(on day: Date) -> [ClassLesson] {
+        dayPlan(on: day).flatMap(\.lessons)
+    }
+
+    func loadLessonNotes(for dayLessons: [ClassLesson]) async {
+        let missing = dayLessons.filter { $0.pageURL != nil && lessonNotes[$0.id] == nil }
+        guard !missing.isEmpty, !token.isEmpty else { return }
+        let client = CanvasClient(token: token, host: host)
+        let notes = await withTaskGroup(of: (String, String)?.self) { group in
+            for lesson in missing {
+                group.addTask {
+                    guard let page = lesson.pageURL,
+                          let text = await client.pagePlainText(courseId: lesson.courseId, pageURL: page)
+                    else { return nil }
+                    return (lesson.id, text)
+                }
+            }
+            var found: [String: String] = [:]
+            for await note in group {
+                if let note { found[note.0] = note.1 }
+            }
+            return found
+        }
+        for lesson in missing where notes[lesson.id] == nil {
+            lessonNotes[lesson.id] = ""
+        }
+        for (id, text) in notes {
+            lessonNotes[id] = text
+        }
     }
 
     func homework(dueOn day: Date) -> [HomeworkItem] {

@@ -58,7 +58,7 @@ struct ConnectView: View {
                 Text("Connect to Canvas")
                     .font(.system(size: 32, weight: .semibold, design: .serif))
                     .foregroundStyle(DaybookColor.ink)
-                Text("Enter your school's Canvas address and paste an access token. The token stays in this \(DaybookCopy.deviceName)'s Keychain and is only ever sent to Canvas.")
+                Text("Enter your school's Canvas address and a token you create there. The token stays on this \(DaybookCopy.deviceName) and is only sent to that school.")
                     .font(.system(size: 14.5))
                     .foregroundStyle(DaybookColor.muted)
                     .fixedSize(horizontal: false, vertical: true)
@@ -70,10 +70,15 @@ struct ConnectView: View {
             }
 
             VStack(alignment: .leading, spacing: 12) {
-                StepRow(number: 1, text: "Open your Canvas settings on the web")
-                StepRow(number: 2, text: "Under Approved Integrations, choose New Access Token")
-                StepRow(number: 3, text: "Name it Daybook, then copy the token and paste it above")
+                StepRow(number: 1, text: "Type your school's address above. Open Canvas settings, under the button, goes straight to the token page.")
+                StepRow(number: 2, text: "Under Approved Integrations, choose + New Access Token. Name it Daybook and copy it. Canvas shows the token only once.")
+                StepRow(number: 3, text: "Paste the token above and choose Connect.")
             }
+
+            Text("If New Access Token is missing, your school has turned tokens off and Daybook cannot connect.")
+                .font(.system(size: 13))
+                .foregroundStyle(DaybookColor.muted)
+                .fixedSize(horizontal: false, vertical: true)
 
             if let error = model.error {
                 Banner(text: error)
@@ -271,6 +276,7 @@ private struct HeroPanel: View {
                 VStack(alignment: .leading, spacing: 16) {
                     FeatureRow(icon: "checklist", title: "Homework", text: "Everything due in the next two weeks")
                     FeatureRow(icon: "chart.bar.fill", title: "Grades", text: "Live scores from every class")
+                    FeatureRow(icon: "book.closed.fill", title: "Lessons", text: "What each class is covering")
                     FeatureRow(icon: "calendar", title: "Schedule", text: "Your calendars, hour by hour")
                 }
                 .padding(.top, 20)

@@ -1,0 +1,55 @@
+#!/bin/bash
+# Build Daybook and zip it for someone who does not have Xcode.
+set -euo pipefail
+
+cd "$(dirname "$0")"
+
+if ! command -v xcodebuild >/dev/null 2>&1 || ! xcodebuild -version >/dev/null 2>&1; then
+  echo "Packaging Daybook needs Xcode."
+  echo "Install it from the App Store, open it once so it can finish setup, then run ./package again."
+  exit 1
+fi
+
+ARCH="$(uname -m)"
+LOG="build/package.log"
+mkdir -p build dist
+
+echo "Building Daybook for ${ARCH}."
+if ! xcodebuild \
+  -project Daybook.xcodeproj \
+  -scheme Daybook \
+  -destination "platform=macOS,arch=${ARCH}" \
+  -derivedDataPath build/Derived \
+  CODE_SIGNING_ALLOWED=NO \
+  build >"$LOG" 2>&1; then
+  echo "The build failed. The last lines from ${LOG}:"
+  tail -n 40 "$LOG"
+  exit 1
+fi
+
+APP="build/Derived/Build/Products/Debug/Daybook.app"
+if [[ ! -d "$APP" ]]; then
+  echo "The build finished, but ${APP} is missing."
+  exit 1
+fi
+
+if ! codesign --force --deep --sign - "$APP" >/dev/null 2>&1; then
+  echo "Daybook built, but macOS would not sign it."
+  exit 1
+fi
+
+STAGE="dist/stage"
+rm -rf "$STAGE" dist/Daybook.app.zip
+mkdir -p "$STAGE"
+ditto "$APP" "$STAGE/Daybook.app"
+xattr -dr com.apple.quarantine "$STAGE/Daybook.app" 2>/dev/null || true
+codesign --force --deep --sign - "$STAGE/Daybook.app" >/dev/null
+
+(
+  cd "$STAGE"
+  zip -r -y "../Daybook.app.zip" Daybook.app >/dev/null
+)
+rm -rf "$STAGE"
+
+echo "Wrote dist/Daybook.app.zip"
+echo "On another Mac: unzip it, move Daybook to Applications, then right-click the app and choose Open."

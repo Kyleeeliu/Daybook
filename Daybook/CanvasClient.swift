@@ -10,12 +10,14 @@ struct CourseGrade: Identifiable, Hashable {
     let grade: String?
     /// Average of learning outcomes on the 0–4 mastery scale, when the class is graded that way.
     let mastery: Double?
-    /// True when Canvas posts no grade and `score` was worked out by adding up assignment points.
+    /// True when Canvas posts no grade and `score` comes from assignment groups.
     let estimated: Bool
     let pointsEarned: Double?
     let pointsPossible: Double?
     /// This class's own letter-grade boundaries from Canvas, highest first. Empty if Canvas could not be asked.
     let scale: [GradeBand]
+    /// Group-by-group total. Nil for a mastery class, or when the groups could not be loaded.
+    let breakdown: GradeBreakdown?
 }
 
 struct GradeBand: Hashable {
@@ -83,6 +85,7 @@ struct CanvasSnapshot {
     let userName: String?
     let courses: [CourseGrade]
     let homework: [HomeworkItem]
+    let lessons: [ClassLesson]
 }
 
 enum CanvasError: LocalizedError {
@@ -131,11 +134,12 @@ struct CanvasClient {
         async let planner = fetchPlanner()
         async let missing = fetchMissing()
         async let user = fetchUserName()
-        let (courseRows, plannerRows, missingRows) = try await (courses, planner, missing)
+        let (bundle, plannerRows, missingRows) = try await (courses, planner, missing)
         return CanvasSnapshot(
             userName: await user,
-            courses: courseRows,
-            homework: merge(planner: plannerRows, missing: missingRows, courses: courseRows)
+            courses: bundle.courses,
+            homework: merge(planner: plannerRows, missing: missingRows, courses: bundle.courses),
+            lessons: bundle.lessons
         )
     }
 
@@ -144,48 +148,119 @@ struct CanvasClient {
         return user.shortName ?? user.name
     }
 
-    private func fetchCourses() async throws -> [CourseGrade] {
+    private func fetchCourses() async throws -> CourseBundle {
         let rows: [CourseDTO] = try await get(
             "courses",
             query: [
                 URLQueryItem(name: "enrollment_state", value: "active"),
                 URLQueryItem(name: "include[]", value: "total_scores"),
+                URLQueryItem(name: "include[]", value: "sections"),
                 URLQueryItem(name: "per_page", value: "50"),
             ]
         )
         var seen = Set<Int>()
         let unique = rows.filter { seen.insert($0.id).inserted }
         let ids = unique.map(\.id)
+        let names = Dictionary(uniqueKeysWithValues: unique.map { ($0.id, Self.clean($0.name).name) })
+        async let lessonsTask = fetchLessons(for: unique, names: names)
         async let masteryTask = fetchMastery(courseIds: ids)
         async let scalesTask = fetchScales(courseIds: ids)
         let mastery = await masteryTask
         let scales = await scalesTask
-        let needsEstimate = unique
-            .filter { mastery[$0.id] == nil && postedScore($0) == nil }
-            .map(\.id)
-        let totals = await fetchPointTotals(courseIds: needsEstimate)
-        return unique.map { dto in
+        let grouped = unique.filter { !GradeChoice.usesMastery(posted: postedScore($0), masteryAverage: mastery[$0.id]) }
+        let breakdowns = await fetchBreakdowns(for: grouped)
+        let mapped: [CourseGrade] = unique.map { dto in
             let enrollment = dto.enrollments?.first { isStudent($0.type) && $0.computedCurrentScore?.value != nil }
                 ?? dto.enrollments?.first { isStudent($0.type) }
             let cleaned = Self.clean(dto.name)
-            let average = mastery[dto.id]
             let posted = enrollment?.computedCurrentScore?.value
-            let total = average == nil && posted == nil ? totals[dto.id] : nil
+            let choice = GradeChoice.resolve(
+                posted: posted,
+                masteryAverage: mastery[dto.id],
+                breakdown: breakdowns[dto.id]
+            )
             return CourseGrade(
                 id: dto.id,
                 name: cleaned.name,
                 teacher: cleaned.teacher,
                 code: dto.courseCode ?? "",
-                score: average.map { $0 / Self.masteryMax * 100 } ?? posted ?? total.map { $0.earned / $0.possible * 100 },
-                grade: average == nil ? enrollment?.computedCurrentGrade : nil,
-                mastery: average,
-                estimated: total != nil,
-                pointsEarned: total?.earned,
-                pointsPossible: total?.possible,
-                scale: scales[dto.id] ?? []
+                score: choice.score,
+                grade: choice.mastery == nil ? enrollment?.computedCurrentGrade : nil,
+                mastery: choice.mastery,
+                estimated: choice.estimated,
+                pointsEarned: choice.estimated ? choice.breakdown?.earned : nil,
+                pointsPossible: choice.estimated ? choice.breakdown?.possible : nil,
+                scale: scales[dto.id] ?? [],
+                breakdown: choice.breakdown
             )
         }
-        .sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
+        let grades = mapped.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
+        return CourseBundle(courses: grades, lessons: await lessonsTask)
+    }
+
+    func pagePlainText(courseId: Int, pageURL: String) async -> String? {
+        struct PageBody: Decodable { let body: String? }
+        guard let page: PageBody = try? await getObject("courses/\(courseId)/pages/\(pageURL)"),
+              let body = page.body
+        else { return nil }
+        let text = LessonText.plain(body)
+        guard !text.isEmpty else { return nil }
+        return String(text.prefix(4000))
+    }
+
+    private func fetchLessons(for courses: [CourseDTO], names: [Int: String]) async -> [ClassLesson] {
+        await withTaskGroup(of: [ClassLesson].self) { group in
+            for course in courses {
+                group.addTask {
+                    guard let modules = try? await self.modules(courseId: course.id) else { return [] }
+                    let items = modules
+                        .sorted { ($0.position ?? .max) < ($1.position ?? .max) }
+                        .flatMap { module in
+                            (module.items ?? [])
+                                .sorted { ($0.position ?? .max) < ($1.position ?? .max) }
+                                .compactMap { item -> ModuleItemInput? in
+                                    if item.published == false { return nil }
+                                    return ModuleItemInput(
+                                        id: item.id,
+                                        moduleName: module.name,
+                                        title: item.title,
+                                        type: item.type,
+                                        pageURL: item.pageUrl,
+                                        htmlURL: item.htmlUrl,
+                                        due: parseDate(item.contentDetails?.dueAt)
+                                    )
+                                }
+                        }
+                    return LessonPlan.lessons(
+                        courseId: course.id,
+                        course: names[course.id] ?? Self.clean(course.name).name,
+                        section: self.sectionName(for: course),
+                        items: items
+                    )
+                }
+            }
+            var all: [ClassLesson] = []
+            for await rows in group { all.append(contentsOf: rows) }
+            return all
+        }
+    }
+
+    private func modules(courseId: Int) async throws -> [ModuleDTO] {
+        try await get(
+            "courses/\(courseId)/modules",
+            query: [
+                URLQueryItem(name: "include[]", value: "items"),
+                URLQueryItem(name: "include[]", value: "content_details"),
+                URLQueryItem(name: "per_page", value: "50"),
+            ]
+        )
+    }
+
+    private func sectionName(for course: CourseDTO) -> String? {
+        let enrollment = course.enrollments?.first { isStudent($0.type) && $0.courseSectionId != nil }
+            ?? course.enrollments?.first { isStudent($0.type) }
+        guard let id = enrollment?.courseSectionId else { return nil }
+        return course.sections.first { $0.id == id }?.name
     }
 
     /// Each class's own letter-grade boundaries (custom scheme if the teacher set one, else Canvas's default).
@@ -217,52 +292,68 @@ struct CanvasClient {
             .computedCurrentScore?.value
     }
 
-    private struct PointTotal {
-        let earned: Double
-        let possible: Double
-    }
-
-    /// For classes where Canvas posts no grade: add up the points from every graded assignment.
-    private func fetchPointTotals(courseIds: [Int]) async -> [Int: PointTotal] {
-        await withTaskGroup(of: (Int, PointTotal?).self) { group in
-            for id in courseIds {
-                group.addTask { (id, try? await self.pointTotal(courseId: id)) }
+    /// Assignment groups for every class that is not graded solely from outcome averages.
+    private func fetchBreakdowns(for courses: [CourseDTO]) async -> [Int: GradeBreakdown] {
+        await withTaskGroup(of: (Int, GradeBreakdown)?.self) { group in
+            for course in courses {
+                group.addTask {
+                    guard let value = try? await self.breakdown(for: course) else { return nil }
+                    return (course.id, value)
+                }
             }
-            var result: [Int: PointTotal] = [:]
-            for await (id, value) in group {
-                if let value { result[id] = value }
+            var result: [Int: GradeBreakdown] = [:]
+            for await pair in group {
+                if let pair { result[pair.0] = pair.1 }
             }
             return result
         }
     }
 
-    private func pointTotal(courseId: Int) async throws -> PointTotal? {
-        let rows: [GradedAssignmentDTO] = try await get(
-            "courses/\(courseId)/assignments",
+    private func breakdown(for course: CourseDTO) async throws -> GradeBreakdown {
+        let rows: [AssignmentGroupDTO] = try await get(
+            "courses/\(course.id)/assignment_groups",
             query: [
+                URLQueryItem(name: "include[]", value: "assignments"),
                 URLQueryItem(name: "include[]", value: "submission"),
-                URLQueryItem(name: "per_page", value: "100"),
+                URLQueryItem(name: "per_page", value: "50"),
             ]
         )
-        var earned = 0.0
-        var possible = 0.0
-        for row in rows {
-            if row.omitFromFinalGrade == true { continue }
-            guard let submission = row.submission,
-                  submission.excused != true,
-                  submission.workflowState == "graded",
-                  let score = submission.score?.value else { continue }
-            earned += score
-            possible += row.pointsPossible?.value ?? 0
+        let groups = rows.sorted {
+            let left = $0.position ?? Int.max
+            let right = $1.position ?? Int.max
+            return left == right ? $0.id < $1.id : left < right
+        }.map { row in
+            GradeGroup(
+                id: row.id,
+                name: row.name,
+                weight: row.groupWeight,
+                dropLowest: row.rules?.dropLowest ?? 0,
+                dropHighest: row.rules?.dropHighest ?? 0,
+                neverDrop: Set(row.rules?.neverDrop ?? []),
+                assignments: row.assignments.compactMap(Self.gradeWork)
+            )
         }
-        guard possible > 0 else { return nil }
-        return PointTotal(earned: earned, possible: possible)
+        return GradeMath.score(GradeCourse(applyWeights: course.applyAssignmentGroupWeights ?? false, groups: groups))
+    }
+
+    /// Graded, visible work. Ungraded submissions stay in the list with a nil score so the calculator can ignore them.
+    private static func gradeWork(_ row: GroupAssignmentDTO) -> GradeWork? {
+        if row.gradingType == "not_graded" || row.published == false { return nil }
+        let submission = row.submission
+        let score = submission?.score?.value
+        let graded = submission?.workflowState == "graded" && score != nil
+        return GradeWork(
+            id: row.id,
+            pointsPossible: row.pointsPossible?.value ?? 0,
+            score: graded ? score : nil,
+            excluded: submission?.excused == true || row.omitFromFinalGrade == true
+        )
     }
 
     static let masteryMax = 4.0
 
-    /// Learning-outcome averages for every course that uses mastery grading. Mirrors the school's
-    /// "Average of Outcomes" rule: the mean of the student's rollup scores for that course.
+    /// Outcome averages for every course. A class is treated as mastery only when Canvas has not
+    /// posted a current score; a traditional class that also has outcomes keeps its posted grade.
     private func fetchMastery(courseIds: [Int]) async -> [Int: Double] {
         await withTaskGroup(of: (Int, Double?).self) { group in
             for id in courseIds {
@@ -443,27 +534,96 @@ private struct UserDTO: Decodable {
     }
 }
 
+private struct CourseBundle {
+    var courses: [CourseGrade]
+    var lessons: [ClassLesson]
+}
+
 private struct CourseDTO: Decodable {
     let id: Int
     let name: String
     let courseCode: String?
     let enrollments: [EnrollmentDTO]?
+    let applyAssignmentGroupWeights: Bool?
+    let sections: [CourseSectionDTO]
 
     enum CodingKeys: String, CodingKey {
-        case id, name, enrollments
+        case id, name, enrollments, sections
         case courseCode = "course_code"
+        case applyAssignmentGroupWeights = "apply_assignment_group_weights"
     }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        id = try container.decode(Int.self, forKey: .id)
+        name = try container.decode(String.self, forKey: .name)
+        courseCode = try container.decodeIfPresent(String.self, forKey: .courseCode)
+        enrollments = try container.decodeIfPresent([EnrollmentDTO].self, forKey: .enrollments)
+        applyAssignmentGroupWeights = try container.decodeIfPresent(Bool.self, forKey: .applyAssignmentGroupWeights)
+        sections = (try? container.decodeIfPresent([CourseSectionDTO].self, forKey: .sections)) ?? []
+    }
+}
+
+private struct CourseSectionDTO: Decodable {
+    let id: Int
+    let name: String
 }
 
 private struct EnrollmentDTO: Decodable {
     let type: String?
+    let courseSectionId: Int?
     let computedCurrentScore: FlexNumber?
     let computedCurrentGrade: String?
 
     enum CodingKeys: String, CodingKey {
         case type
+        case courseSectionId = "course_section_id"
         case computedCurrentScore = "computed_current_score"
         case computedCurrentGrade = "computed_current_grade"
+    }
+}
+
+private struct ModuleDTO: Decodable {
+    let name: String
+    let position: Int?
+    let items: [ModuleItemDTO]?
+}
+
+private struct ModuleItemDTO: Decodable {
+    let id: Int
+    let title: String
+    let type: String
+    let position: Int?
+    let published: Bool?
+    let htmlUrl: String?
+    let pageUrl: String?
+    let contentDetails: ModuleContentDTO?
+
+    enum CodingKeys: String, CodingKey {
+        case id, title, type, position, published
+        case htmlUrl = "html_url"
+        case pageUrl = "page_url"
+        case contentDetails = "content_details"
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        id = try container.decode(Int.self, forKey: .id)
+        title = (try? container.decodeIfPresent(String.self, forKey: .title)) ?? ""
+        type = (try? container.decodeIfPresent(String.self, forKey: .type)) ?? ""
+        position = try? container.decodeIfPresent(Int.self, forKey: .position)
+        published = try? container.decodeIfPresent(Bool.self, forKey: .published)
+        htmlUrl = try? container.decodeIfPresent(String.self, forKey: .htmlUrl)
+        pageUrl = try? container.decodeIfPresent(String.self, forKey: .pageUrl)
+        contentDetails = try? container.decodeIfPresent(ModuleContentDTO.self, forKey: .contentDetails)
+    }
+}
+
+private struct ModuleContentDTO: Decodable {
+    let dueAt: String?
+
+    enum CodingKeys: String, CodingKey {
+        case dueAt = "due_at"
     }
 }
 
@@ -487,21 +647,83 @@ private struct SchemeEntryDTO: Decodable {
     }
 }
 
-private struct GradedAssignmentDTO: Decodable {
-    let pointsPossible: FlexNumber?
-    let omitFromFinalGrade: Bool?
-    let submission: GradedSubmissionDTO?
+private struct AssignmentGroupDTO: Decodable {
+    let id: Int
+    let name: String
+    let position: Int?
+    let groupWeight: Double
+    let rules: GroupRulesDTO?
+    let assignments: [GroupAssignmentDTO]
 
     enum CodingKeys: String, CodingKey {
-        case submission
-        case pointsPossible = "points_possible"
-        case omitFromFinalGrade = "omit_from_final_grade"
+        case id, name, position, rules, assignments
+        case groupWeight = "group_weight"
     }
 
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
+        id = try container.decode(Int.self, forKey: .id)
+        name = try container.decodeIfPresent(String.self, forKey: .name) ?? "Group"
+        position = try? container.decodeIfPresent(Int.self, forKey: .position)
+        groupWeight = (try? container.decodeIfPresent(FlexNumber.self, forKey: .groupWeight)).flatMap { $0?.value } ?? 0
+        rules = try? container.decodeIfPresent(GroupRulesDTO.self, forKey: .rules)
+        assignments = (try? container.decodeIfPresent([GroupAssignmentDTO].self, forKey: .assignments)) ?? []
+    }
+}
+
+private struct GroupRulesDTO: Decodable {
+    let dropLowest: Int
+    let dropHighest: Int
+    let neverDrop: [Int]
+
+    enum CodingKeys: String, CodingKey {
+        case dropLowest = "drop_lowest"
+        case dropHighest = "drop_highest"
+        case neverDrop = "never_drop"
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        dropLowest = Self.int(container, .dropLowest)
+        dropHighest = Self.int(container, .dropHighest)
+        if let ids = try? container.decodeIfPresent([Int].self, forKey: .neverDrop) {
+            neverDrop = ids
+        } else if let numbers = try? container.decodeIfPresent([FlexNumber].self, forKey: .neverDrop) {
+            neverDrop = numbers.compactMap { $0.value.map { Int($0) } }
+        } else {
+            neverDrop = []
+        }
+    }
+
+    private static func int(_ container: KeyedDecodingContainer<CodingKeys>, _ key: CodingKeys) -> Int {
+        if let value = try? container.decodeIfPresent(Int.self, forKey: key) { return value }
+        if let value = (try? container.decodeIfPresent(FlexNumber.self, forKey: key)).flatMap({ $0?.value }) { return Int(value) }
+        return 0
+    }
+}
+
+private struct GroupAssignmentDTO: Decodable {
+    let id: Int
+    let pointsPossible: FlexNumber?
+    let omitFromFinalGrade: Bool?
+    let gradingType: String?
+    let published: Bool?
+    let submission: GradedSubmissionDTO?
+
+    enum CodingKeys: String, CodingKey {
+        case id, published, submission
+        case pointsPossible = "points_possible"
+        case omitFromFinalGrade = "omit_from_final_grade"
+        case gradingType = "grading_type"
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        id = try container.decode(Int.self, forKey: .id)
         pointsPossible = try? container.decodeIfPresent(FlexNumber.self, forKey: .pointsPossible)
         omitFromFinalGrade = try? container.decodeIfPresent(Bool.self, forKey: .omitFromFinalGrade)
+        gradingType = try? container.decodeIfPresent(String.self, forKey: .gradingType)
+        published = try? container.decodeIfPresent(Bool.self, forKey: .published)
         submission = try? container.decodeIfPresent(GradedSubmissionDTO.self, forKey: .submission)
     }
 }

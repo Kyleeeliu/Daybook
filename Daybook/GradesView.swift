@@ -3,6 +3,7 @@ import SwiftUI
 struct GradesView: View {
     @Environment(AppModel.self) private var model
     @State private var width: CGFloat = 0
+    @State private var detail: CourseGrade?
     @AppStorage("countEstimatedGrades") private var countEstimates = true
 
     private var wide: Bool { width > 760 }
@@ -49,8 +50,15 @@ struct GradesView: View {
                         .reveal(0)
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: wide ? 270 : 300), spacing: 16)], spacing: 16) {
                         ForEach(Array(model.courses.enumerated()), id: \.element.id) { index, course in
-                            CourseCard(course: course, tint: model.tint(courseId: course.id), counts: countEstimates)
-                                .reveal(index + 2)
+                            Button {
+                                detail = course
+                            } label: {
+                                CourseCard(course: course, tint: model.tint(courseId: course.id), counts: countEstimates)
+                            }
+                            .buttonStyle(.plain)
+                            .focusEffectDisabled()
+                            .accessibilityLabel("\(course.name), grade breakdown")
+                            .reveal(index + 2)
                         }
                     }
                 }
@@ -64,6 +72,9 @@ struct GradesView: View {
         .background(DaybookColor.paper.ignoresSafeArea())
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         .refreshable { await model.refresh() }
+        .sheet(item: $detail) { course in
+            GradeDetailView(course: course, tint: model.tint(courseId: course.id))
+        }
     }
 
     private var header: some View {
@@ -220,8 +231,12 @@ private struct CourseCard: View {
 
     private var caption: String {
         if let mastery = course.mastery { return "Mastery \(Format.gpa(mastery)) of 4" }
-        if course.estimated, let earned = course.pointsEarned, let possible = course.pointsPossible {
-            return "Estimated · \(Format.number(earned)) of \(Format.number(possible)) pts"
+        if course.estimated {
+            if course.breakdown?.appliesWeights == true { return "Estimated · weighted" }
+            if let earned = course.pointsEarned, let possible = course.pointsPossible {
+                return "Estimated · \(Format.number(earned)) of \(Format.number(possible)) pts"
+            }
+            return "Estimated"
         }
         return course.score == nil ? "No grade posted yet" : "Current score"
     }
@@ -284,6 +299,9 @@ private struct CourseCard: View {
                     Text(caption)
                         .font(.system(size: 11.5, weight: .medium))
                         .foregroundStyle(DaybookColor.faint)
+                    Text("Breakdown")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(tint)
                     if course.estimated {
                         Text(counts ? "★ Counts toward your GPA" : "★ Not counted in your GPA")
                             .font(.system(size: 11.5, weight: .semibold))
@@ -314,4 +332,213 @@ private struct CourseCard: View {
             withAnimation(.spring(response: 0.32, dampingFraction: 0.8)) { hovering = inside }
         }
     }
+}
+
+private struct GradeDetailView: View {
+    let course: CourseGrade
+    let tint: Color
+    @Environment(\.dismiss) private var dismiss
+
+    private var letter: String {
+        (course.letter ?? "—").replacingOccurrences(of: "-", with: "−")
+    }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 22) {
+                header
+                scoreBlock
+                note
+                if let breakdown = course.breakdown, !breakdown.groups.isEmpty {
+                    groupsSection(breakdown)
+                }
+                scaleBlock
+            }
+            .padding(24)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .background(DaybookColor.paper)
+        .presentationBackground(DaybookColor.paper)
+        #if os(iOS)
+        .presentationDetents([.medium, .large])
+        .presentationDragIndicator(.visible)
+        #else
+        .frame(width: 480)
+        .frame(minHeight: 420)
+        #endif
+    }
+
+    private var header: some View {
+        HStack(alignment: .top, spacing: 12) {
+            VStack(alignment: .leading, spacing: 4) {
+                Eyebrow(text: course.code.isEmpty ? "Class" : course.code)
+                Text(course.name)
+                    .font(.system(size: 28, weight: .semibold, design: .serif))
+                    .foregroundStyle(DaybookColor.ink)
+                    .fixedSize(horizontal: false, vertical: true)
+                if let teacher = course.teacher {
+                    Text(teacher)
+                        .font(.system(size: 13))
+                        .foregroundStyle(DaybookColor.muted)
+                }
+            }
+            Spacer(minLength: 8)
+            CircleIconButton(systemName: "xmark") { dismiss() }
+                .accessibilityLabel("Close")
+        }
+    }
+
+    private var scoreBlock: some View {
+        HStack(alignment: .center, spacing: 16) {
+            GradeRing(value: course.score, size: 72, lineWidth: 7, tint: tint)
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(alignment: .firstTextBaseline, spacing: 2) {
+                    Text(course.score.map { Format.number($0) } ?? "—")
+                        .font(.system(size: 36, weight: .semibold, design: .rounded))
+                        .monospacedDigit()
+                        .foregroundStyle(course.score == nil ? DaybookColor.faint : DaybookColor.ink)
+                    if course.score != nil {
+                        Text("%")
+                            .font(.system(size: 16, weight: .semibold, design: .rounded))
+                            .foregroundStyle(DaybookColor.muted)
+                    }
+                }
+                HStack(spacing: 8) {
+                    Text(letter)
+                        .font(.system(size: 13, weight: .bold, design: .rounded))
+                        .foregroundStyle(course.score == nil ? DaybookColor.faint : tint)
+                    Text(course.gradePoints.map { "GPA \(Format.gpa($0))" } ?? "No GPA yet")
+                        .font(.system(size: 12, weight: .semibold, design: .rounded))
+                        .foregroundStyle(DaybookColor.muted)
+                }
+            }
+            Spacer(minLength: 0)
+        }
+    }
+
+    @ViewBuilder
+    private var note: some View {
+        switch explanation {
+        case .text(let message):
+            Text(message)
+                .font(.system(size: 14))
+                .foregroundStyle(DaybookColor.muted)
+                .fixedSize(horizontal: false, vertical: true)
+        case .banner(let message):
+            Banner(text: message, tone: DaybookColor.gold, icon: "scale.3d")
+        }
+    }
+
+    private var explanation: DetailNote {
+        if let mastery = course.mastery {
+            return .text("Canvas hasn't posted a percent for this class. The GPA is the average of the outcome scores, \(Format.gpa(mastery)) of 4.")
+        }
+        if course.estimated {
+            if course.breakdown?.appliesWeights == true {
+                return .text("Canvas hasn't posted a total. This estimate weights each assignment group, applies drop rules, and leaves out ungraded work.")
+            }
+            return .text("Canvas hasn't posted a total. This estimate adds up graded points. Drop rules still apply, and ungraded work is left out.")
+        }
+        if let posted = course.score, let calculated = course.breakdown?.percent {
+            if Format.number(posted) == Format.number(calculated) {
+                return .text("Matches the score Canvas posted.")
+            }
+            return .banner("Canvas posted \(Format.number(posted))%. These groups add up to \(Format.number(calculated))%.")
+        }
+        if course.score != nil && course.breakdown == nil {
+            return .text("This is the score Canvas posted. Assignment groups couldn't be loaded.")
+        }
+        if course.score != nil {
+            return .text("This is the score Canvas posted.")
+        }
+        if course.breakdown?.groups.contains(where: { $0.possible > 0 || $0.earned > 0 }) == true {
+            return .text("These groups have graded work, but it doesn't add up to a course total yet.")
+        }
+        return .text("No grade posted yet, and there's no graded work to estimate from.")
+    }
+
+    private func groupsSection(_ breakdown: GradeBreakdown) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Eyebrow(text: "Assignment groups")
+            Text(breakdown.appliesWeights
+                ? "A group with nothing graded yet is left out, and the rest are scaled to 100%."
+                : "This class totals points, so group weights are not applied.")
+                .font(.system(size: 13))
+                .foregroundStyle(DaybookColor.muted)
+                .fixedSize(horizontal: false, vertical: true)
+            ForEach(Array(breakdown.groups.enumerated()), id: \.element.id) { index, group in
+                groupRow(group, weighted: breakdown.appliesWeights)
+                    .reveal(index)
+            }
+        }
+    }
+
+    private func groupRow(_ group: GradeGroupScore, weighted: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Text(group.name)
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(DaybookColor.ink)
+                    .lineLimit(2)
+                Spacer(minLength: 8)
+                if weighted {
+                    Text("\(Format.number(group.weight))%")
+                        .font(.system(size: 12, weight: .semibold, design: .rounded))
+                        .foregroundStyle(DaybookColor.muted)
+                }
+            }
+            HStack(alignment: .firstTextBaseline) {
+                Text(pointsLine(group))
+                    .font(.system(size: 12.5))
+                    .foregroundStyle(DaybookColor.muted)
+                Spacer(minLength: 8)
+                Text(group.percent.map { "\(Format.number($0))%" } ?? "—")
+                    .font(.system(size: 14, weight: .semibold, design: .rounded))
+                    .monospacedDigit()
+                    .foregroundStyle(group.percent == nil ? DaybookColor.faint : DaybookColor.ink)
+            }
+            if let percent = group.percent {
+                AnimatedBar(fraction: min(max(percent / 100, 0), 1), tint: tint)
+            }
+            if group.dropped > 0 {
+                Text(group.dropped == 1 ? "1 score dropped" : "\(group.dropped) scores dropped")
+                    .font(.system(size: 11.5, weight: .semibold))
+                    .foregroundStyle(DaybookColor.gold)
+            }
+        }
+        .padding(14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .card(radius: 16)
+    }
+
+    private func pointsLine(_ group: GradeGroupScore) -> String {
+        if group.possible > 0 {
+            return "\(Format.number(group.earned)) of \(Format.number(group.possible)) pts"
+        }
+        if group.earned > 0 {
+            return "\(Format.number(group.earned)) extra-credit pts"
+        }
+        return "Nothing graded yet"
+    }
+
+    private var scaleBlock: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Eyebrow(text: "Grade scale")
+            Text(course.scale.isEmpty
+                ? "Canvas didn't send a scale for this class, so letters follow Canvas's default."
+                : "Letters follow this class's own scale.")
+                .font(.system(size: 13))
+                .foregroundStyle(DaybookColor.muted)
+                .fixedSize(horizontal: false, vertical: true)
+            Text(course.scaleSummary)
+                .font(.system(size: 12.5))
+                .foregroundStyle(DaybookColor.faint)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+}
+
+private enum DetailNote {
+    case text(String)
+    case banner(String)
 }

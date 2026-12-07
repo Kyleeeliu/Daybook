@@ -1,0 +1,65 @@
+#!/bin/bash
+# Build Daybook and put it in ~/Applications. Xcode must be installed; you do not need to open the project.
+set -euo pipefail
+
+cd "$(dirname "$0")"
+
+if ! command -v xcodebuild >/dev/null 2>&1 || ! xcodebuild -version >/dev/null 2>&1; then
+  echo "Daybook needs Xcode."
+  echo "Install it from the App Store, open it once so it can finish setup, then run ./install again."
+  exit 1
+fi
+
+ARCH="$(uname -m)"
+LOG="build/install.log"
+mkdir -p build
+
+echo "Building Daybook for ${ARCH}. The first time takes a few minutes."
+if ! xcodebuild \
+  -project Daybook.xcodeproj \
+  -scheme Daybook \
+  -destination "platform=macOS,arch=${ARCH}" \
+  -derivedDataPath build/Derived \
+  CODE_SIGNING_ALLOWED=NO \
+  build >"$LOG" 2>&1; then
+  echo "The build failed. The last lines from ${LOG}:"
+  tail -n 40 "$LOG"
+  exit 1
+fi
+
+APP="build/Derived/Build/Products/Debug/Daybook.app"
+if [[ ! -d "$APP" ]]; then
+  echo "The build finished, but ${APP} is missing."
+  exit 1
+fi
+
+# A local signature lets macOS open the app. It is not an App Store signature.
+if ! codesign --force --deep --sign - "$APP" >/dev/null 2>&1; then
+  echo "Daybook built, but macOS would not sign it."
+  exit 1
+fi
+
+DEST="${HOME}/Applications"
+mkdir -p "$DEST"
+osascript -e 'tell application "Daybook" to quit' >/dev/null 2>&1 || true
+rm -rf "${DEST}/Daybook.app"
+ditto "$APP" "${DEST}/Daybook.app"
+xattr -dr com.apple.quarantine "${DEST}/Daybook.app" 2>/dev/null || true
+if ! codesign --force --deep --sign - "${DEST}/Daybook.app" >/dev/null 2>&1; then
+  echo "Daybook was copied to ${DEST}, but macOS would not sign it."
+  exit 1
+fi
+
+open "${DEST}/Daybook.app"
+
+cat <<EOF
+
+Daybook is installed in ${DEST} and should be open.
+
+Connect it to your school:
+  1. In Canvas, open Account → Settings → + New Access Token.
+  2. Set the purpose to Daybook, generate the token, and copy it.
+  3. In Daybook, enter your school's address (yourschool.instructure.com) and paste the token.
+
+To put it on an iPhone, open Daybook.xcodeproj in Xcode and follow SETUP.md.
+EOF

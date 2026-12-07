@@ -14,6 +14,9 @@
 		000000000000000000000109 /* SchoolCalendar.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000108 /* SchoolCalendar.swift */; };
 		00000000000000000000010B /* AppModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000010A /* AppModel.swift */; };
 		00000000000000000000010D /* Format.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000010C /* Format.swift */; };
+		00000000000000000000011D /* GradeMath.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000011C /* GradeMath.swift */; };
+		00000000000000000000011F /* LessonPlan.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000011E /* LessonPlan.swift */; };
+		000000000000000000000121 /* LessonsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000120 /* LessonsView.swift */; };
 		00000000000000000000010F /* Components.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000010E /* Components.swift */; };
 		000000000000000000000111 /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000110 /* RootView.swift */; };
 		000000000000000000000113 /* ConnectView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000112 /* ConnectView.swift */; };
@@ -31,6 +34,9 @@
 		000000000000000000000108 /* SchoolCalendar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SchoolCalendar.swift; sourceTree = "<group>"; };
 		00000000000000000000010A /* AppModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppModel.swift; sourceTree = "<group>"; };
 		00000000000000000000010C /* Format.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Format.swift; sourceTree = "<group>"; };
+		00000000000000000000011C /* GradeMath.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GradeMath.swift; sourceTree = "<group>"; };
+		00000000000000000000011E /* LessonPlan.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LessonPlan.swift; sourceTree = "<group>"; };
+		000000000000000000000120 /* LessonsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LessonsView.swift; sourceTree = "<group>"; };
 		00000000000000000000010E /* Components.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Components.swift; sourceTree = "<group>"; };
 		000000000000000000000110 /* RootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RootView.swift; sourceTree = "<group>"; };
 		000000000000000000000112 /* ConnectView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConnectView.swift; sourceTree = "<group>"; };
@@ -78,6 +84,9 @@
 				000000000000000000000108 /* SchoolCalendar.swift */,
 				00000000000000000000010A /* AppModel.swift */,
 				00000000000000000000010C /* Format.swift */,
+				00000000000000000000011C /* GradeMath.swift */,
+				00000000000000000000011E /* LessonPlan.swift */,
+				000000000000000000000120 /* LessonsView.swift */,
 				00000000000000000000010E /* Components.swift */,
 				000000000000000000000110 /* RootView.swift */,
 				000000000000000000000112 /* ConnectView.swift */,
@@ -159,6 +168,9 @@
 				000000000000000000000109 /* SchoolCalendar.swift in Sources */,
 				00000000000000000000010B /* AppModel.swift in Sources */,
 				00000000000000000000010D /* Format.swift in Sources */,
+				00000000000000000000011D /* GradeMath.swift in Sources */,
+				00000000000000000000011F /* LessonPlan.swift in Sources */,
+				000000000000000000000121 /* LessonsView.swift in Sources */,
 				00000000000000000000010F /* Components.swift in Sources */,
 				000000000000000000000111 /* RootView.swift in Sources */,
 				000000000000000000000113 /* ConnectView.swift in Sources */,

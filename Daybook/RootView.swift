@@ -1,7 +1,7 @@
 import SwiftUI
 
 enum Page: String, CaseIterable, Identifiable {
-    case homework, grades, schedule
+    case homework, grades, lessons, schedule
 
     var id: String { rawValue }
 
@@ -9,6 +9,7 @@ enum Page: String, CaseIterable, Identifiable {
         switch self {
         case .homework: "Homework"
         case .grades: "Grades"
+        case .lessons: "Lessons"
         case .schedule: "Schedule"
         }
     }
@@ -17,6 +18,7 @@ enum Page: String, CaseIterable, Identifiable {
         switch self {
         case .homework: "checklist"
         case .grades: "chart.bar.fill"
+        case .lessons: "book.closed.fill"
         case .schedule: "calendar"
         }
     }
@@ -25,6 +27,7 @@ enum Page: String, CaseIterable, Identifiable {
         switch self {
         case .homework: DaybookColor.clay
         case .grades: DaybookColor.moss
+        case .lessons: DaybookColor.gold
         case .schedule: DaybookColor.slate
         }
     }
@@ -33,7 +36,8 @@ enum Page: String, CaseIterable, Identifiable {
         switch self {
         case .homework: "1"
         case .grades: "2"
-        case .schedule: "3"
+        case .lessons: "3"
+        case .schedule: "4"
         }
     }
 }
@@ -64,6 +68,7 @@ struct PageView: View {
         switch page {
         case .homework: HomeworkView()
         case .grades: GradesView()
+        case .lessons: LessonsView()
         case .schedule: ScheduleView()
         }
     }
@@ -247,6 +252,9 @@ private struct Sidebar: View {
             return model.homework.isEmpty ? nil : ("\(model.homework.count)", model.missingCount > 0)
         case .grades:
             return nil
+        case .lessons:
+            let count = model.dayPlan(on: Date()).count
+            return count == 0 ? nil : ("\(count)", false)
         case .schedule:
             let now = Date()
             let left = model.events(on: now).timed.filter { $0.end > now }.count

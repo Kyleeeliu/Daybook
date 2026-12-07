@@ -31,10 +31,11 @@ enum SchoolCalendar {
         }
     }
 
-    /// Every calendar the device has (the system default set), starting today.
-    static func events(store: EKEventStore, days: Int = 14) -> [ScheduleEvent] {
-        let start = Calendar.current.startOfDay(for: Date())
-        let end = Calendar.current.date(byAdding: .day, value: days, to: start) ?? start
+    /// Every calendar the device has. `past` includes days before today so Lessons can look backward.
+    static func events(store: EKEventStore, past: Int = 0, days: Int = 14) -> [ScheduleEvent] {
+        let today = Calendar.current.startOfDay(for: Date())
+        let start = Calendar.current.date(byAdding: .day, value: -past, to: today) ?? today
+        let end = Calendar.current.date(byAdding: .day, value: days, to: today) ?? today
         let predicate = store.predicateForEvents(withStart: start, end: end, calendars: nil)
         let mapped = store.events(matching: predicate)
             .sorted {
