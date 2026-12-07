@@ -72,7 +72,10 @@ struct LessonsView: View {
 
     private var titleBlock: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Eyebrow(text: eyebrow, color: day == today ? DaybookColor.gold : DaybookColor.muted)
+            HStack(spacing: 8) {
+                Eyebrow(text: eyebrow, color: day == today ? DaybookColor.gold : DaybookColor.muted)
+                Tag(text: "Beta", color: DaybookColor.gold)
+            }
             Text(Format.longDay(day))
                 .font(.system(size: wide ? 36 : 30, weight: .semibold, design: .serif))
                 .foregroundStyle(DaybookColor.ink)

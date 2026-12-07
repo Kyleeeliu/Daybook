@@ -12,7 +12,7 @@ Daybook reads your Canvas account and your device calendar and puts them in one 
   - GPA points come from a grading scheme you can edit, paste, or import (`A, 94, 4.0`). A class's own Canvas scale still chooses the letter when Canvas sends one.
   - Classes with no posted grade get an **estimate** from their assignment groups, including weights and drop rules, marked with a ★. A switch controls whether estimates count toward your GPA. Open a class to see each group.
 - **Schedule:** your device calendars laid out **hour by hour**, so every event sits at its real start time and length. Overlapping events share the row, and a live line shows the current time.
-- **Lessons:** the classes that meet on the day you pick. When Canvas has a page for that day, the card leads with the topic. A class with no page still shows, with its time.
+- **Lessons (beta):** the classes that meet on the day you pick. When Canvas has a page for that day, the card leads with the topic. A class with no page still shows, with its time.
 - **Made for each device:** a sidebar, keyboard shortcuts and hover effects on Mac, and a tab bar and swipe gestures on iPhone. Light and dark mode both work.
 
 ## Install on a Mac

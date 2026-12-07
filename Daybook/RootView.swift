@@ -93,7 +93,7 @@ private struct PhoneShell: View {
             ForEach(Page.allCases) { item in
                 PageView(page: item)
                     .tag(item)
-                    .tabItem { Label(item.title, systemImage: item.icon) }
+                    .tabItem { Label(item == .lessons ? "Lessons Beta" : item.title, systemImage: item.icon) }
             }
         }
     }
@@ -206,6 +206,9 @@ private struct Sidebar: View {
                 Text(item.title)
                     .font(.system(size: 13.5, weight: selected ? .semibold : .medium))
                     .foregroundStyle(selected ? DaybookColor.ink : DaybookColor.muted)
+                if item == .lessons {
+                    Tag(text: "Beta", color: DaybookColor.gold)
+                }
                 Spacer(minLength: 4)
                 if let badge = badge(for: item) {
                     Text(badge.text)

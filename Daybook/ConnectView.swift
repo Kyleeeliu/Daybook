@@ -276,7 +276,7 @@ private struct HeroPanel: View {
                 VStack(alignment: .leading, spacing: 16) {
                     FeatureRow(icon: "checklist", title: "Homework", text: "Everything due in the next two weeks")
                     FeatureRow(icon: "chart.bar.fill", title: "Grades", text: "Live scores from every class")
-                    FeatureRow(icon: "book.closed.fill", title: "Lessons", text: "What each class is covering")
+                    FeatureRow(icon: "book.closed.fill", title: "Lessons", text: "What each class is covering", beta: true)
                     FeatureRow(icon: "calendar", title: "Schedule", text: "Your calendars, hour by hour")
                 }
                 .padding(.top, 20)
@@ -291,6 +291,7 @@ private struct FeatureRow: View {
     let icon: String
     let title: String
     let text: String
+    var beta = false
 
     var body: some View {
         HStack(spacing: 14) {
@@ -304,9 +305,20 @@ private struct FeatureRow: View {
                         .strokeBorder(.white.opacity(0.14))
                 )
             VStack(alignment: .leading, spacing: 2) {
-                Text(title)
-                    .font(.system(size: 14.5, weight: .semibold))
-                    .foregroundStyle(.white)
+                HStack(spacing: 8) {
+                    Text(title)
+                        .font(.system(size: 14.5, weight: .semibold))
+                        .foregroundStyle(.white)
+                    if beta {
+                        Text("BETA")
+                            .font(.system(size: 9, weight: .bold))
+                            .tracking(0.6)
+                            .foregroundStyle(.white.opacity(0.9))
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 2)
+                            .background(.white.opacity(0.16), in: Capsule())
+                    }
+                }
                 Text(text)
                     .font(.system(size: 13))
                     .foregroundStyle(.white.opacity(0.6))
