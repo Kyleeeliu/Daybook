@@ -82,24 +82,8 @@ enum Format {
         return date.formatted(.dateTime.hour())
     }
 
-    static func letter(for score: Double) -> String {
-        switch score {
-        case 97...: "A+"
-        case 93..<97: "A"
-        case 90..<93: "A−"
-        case 87..<90: "B+"
-        case 83..<87: "B"
-        case 80..<83: "B−"
-        case 77..<80: "C+"
-        case 73..<77: "C"
-        case 70..<73: "C−"
-        case 67..<70: "D+"
-        case 60..<67: "D"
-        default: "F"
-        }
-    }
-
-    /// Standard 4.0 grade points, matching the thresholds in `letter(for:)`.
+    /// Fallback only: grade points from a plain percentage, for classes whose letter Canvas doesn't give.
+    /// Normally `CourseGrade.gradePoints` is used, which follows each class's own scale.
     static func gradePoints(for score: Double) -> Double {
         switch score {
         case 93...: 4.0
@@ -113,6 +97,29 @@ enum Format {
         case 67..<70: 1.3
         case 60..<67: 1.0
         default: 0.0
+        }
+    }
+
+    /// Grade points for a letter such as "A-", "B+" or "C". Returns nil for letters it does not know.
+    static func gradePoints(forLetter letter: String) -> Double? {
+        let key = letter
+            .replacingOccurrences(of: "−", with: "-")
+            .trimmingCharacters(in: .whitespaces)
+            .uppercased()
+        switch key {
+        case "A+", "A": return 4.0
+        case "A-": return 3.7
+        case "B+": return 3.3
+        case "B": return 3.0
+        case "B-": return 2.7
+        case "C+": return 2.3
+        case "C": return 2.0
+        case "C-": return 1.7
+        case "D+": return 1.3
+        case "D": return 1.0
+        case "D-": return 0.7
+        case "F": return 0.0
+        default: return nil
         }
     }
 

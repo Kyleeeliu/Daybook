@@ -120,23 +120,26 @@ Your calendar is read on the device and never leaves it.
 - **Normal classes:** it shows the score Canvas reports.
 - **Mastery classes (scored out of 4):** if a class grades by learning outcomes, Daybook averages the outcome scores, shows it as "Mastery 3.40 of 4", and converts it to a percentage (3.40 ÷ 4 = 85%).
 - **Estimated grades (★):** if Canvas posts no grade for a class, Daybook adds up the points from every graded assignment. These are marked with a star, and a switch on the Grades page decides whether they count toward your GPA.
-- **GPA:** unweighted, each class counts equally, on the standard 4.0 scale.
+- **Each class uses its own grade boundaries.** Canvas can give every class a different scale (for example an A might start at 94% in one class and 87.5% in another). Daybook reads each class's scale from Canvas, so the letter on every card matches that class. Hover over a letter on the Mac to see the full scale. If Canvas can't provide one, Daybook falls back to Canvas's default scale (A 94, A− 90, B+ 87, B 84, B− 80, C+ 77, C 74, C− 70, D+ 67, D 64, D− 61).
+- **GPA per class:** every card shows that class's GPA, worked out from its letter.
+- **Overall GPA:** the unweighted average of the class GPAs, so every class counts equally.
 
-| Percent | Letter | Points |
-|---|---|---|
-| 93 and up | A / A+ | 4.0 |
-| 90–92 | A− | 3.7 |
-| 87–89 | B+ | 3.3 |
-| 83–86 | B | 3.0 |
-| 80–82 | B− | 2.7 |
-| 77–79 | C+ | 2.3 |
-| 73–76 | C | 2.0 |
-| 70–72 | C− | 1.7 |
-| 67–69 | D+ | 1.3 |
-| 60–66 | D | 1.0 |
-| below 60 | F | 0.0 |
+| Letter | Points |
+|---|---|
+| A+, A | 4.0 |
+| A− | 3.7 |
+| B+ | 3.3 |
+| B | 3.0 |
+| B− | 2.7 |
+| C+ | 2.3 |
+| C | 2.0 |
+| C− | 1.7 |
+| D+ | 1.3 |
+| D | 1.0 |
+| D− | 0.7 |
+| F | 0.0 |
 
-Your school may convert mastery scores differently, or weight classes by credits. These numbers are a guide, not an official record. To change the scale, edit `gradePoints(for:)` and `letter(for:)` in `Daybook/Format.swift`.
+Mastery classes use the class's percentage scale too, so a 3.40 out of 4 is turned into 85% and then looked up on that class's scale. Your teacher may convert mastery scores differently, and your school may weight classes by credits. These numbers are a guide, not an official record. To change the points, edit `gradePoints(forLetter:)` in `Daybook/Format.swift`.
 
 ## Keyboard shortcuts (Mac)
 

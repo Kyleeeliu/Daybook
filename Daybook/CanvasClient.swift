@@ -14,6 +14,56 @@ struct CourseGrade: Identifiable, Hashable {
     let estimated: Bool
     let pointsEarned: Double?
     let pointsPossible: Double?
+    /// This class's own letter-grade boundaries from Canvas, highest first. Empty if Canvas could not be asked.
+    let scale: [GradeBand]
+}
+
+struct GradeBand: Hashable {
+    let letter: String
+    let minPercent: Double
+
+    /// Canvas's built-in scale, used only when a class's own scale cannot be read.
+    static let canvasDefault: [GradeBand] = [
+        GradeBand(letter: "A", minPercent: 94),
+        GradeBand(letter: "A-", minPercent: 90),
+        GradeBand(letter: "B+", minPercent: 87),
+        GradeBand(letter: "B", minPercent: 84),
+        GradeBand(letter: "B-", minPercent: 80),
+        GradeBand(letter: "C+", minPercent: 77),
+        GradeBand(letter: "C", minPercent: 74),
+        GradeBand(letter: "C-", minPercent: 70),
+        GradeBand(letter: "D+", minPercent: 67),
+        GradeBand(letter: "D", minPercent: 64),
+        GradeBand(letter: "D-", minPercent: 61),
+        GradeBand(letter: "F", minPercent: 0),
+    ]
+}
+
+extension CourseGrade {
+    private var bands: [GradeBand] {
+        (scale.isEmpty ? GradeBand.canvasDefault : scale).sorted { $0.minPercent > $1.minPercent }
+    }
+
+    /// Letter for this class, using the class's own boundaries (or Canvas's posted letter when it has one).
+    var letter: String? {
+        if let grade, !grade.isEmpty { return grade }
+        guard let score else { return nil }
+        let rounded = (score * 100).rounded() / 100
+        return (bands.first { rounded >= $0.minPercent } ?? bands.last)?.letter
+    }
+
+    /// Grade points for this class on the 4.0 scale, from its letter.
+    var gradePoints: Double? {
+        guard let score else { return nil }
+        if let letter, let points = Format.gradePoints(forLetter: letter) { return points }
+        return Format.gradePoints(for: score)
+    }
+
+    /// For example "A 94%+ · A− 90%+ · B+ 87%+ …"
+    var scaleSummary: String {
+        bands.map { "\($0.letter.replacingOccurrences(of: "-", with: "−")) \(Format.number($0.minPercent))%+" }
+            .joined(separator: " · ")
+    }
 }
 
 struct HomeworkItem: Identifiable, Hashable {
@@ -103,7 +153,11 @@ struct CanvasClient {
         )
         var seen = Set<Int>()
         let unique = rows.filter { seen.insert($0.id).inserted }
-        let mastery = await fetchMastery(courseIds: unique.map(\.id))
+        let ids = unique.map(\.id)
+        async let masteryTask = fetchMastery(courseIds: ids)
+        async let scalesTask = fetchScales(courseIds: ids)
+        let mastery = await masteryTask
+        let scales = await scalesTask
         let needsEstimate = unique
             .filter { mastery[$0.id] == nil && postedScore($0) == nil }
             .map(\.id)
@@ -125,10 +179,35 @@ struct CanvasClient {
                 mastery: average,
                 estimated: total != nil,
                 pointsEarned: total?.earned,
-                pointsPossible: total?.possible
+                pointsPossible: total?.possible,
+                scale: scales[dto.id] ?? []
             )
         }
         .sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
+    }
+
+    /// Each class's own letter-grade boundaries (custom scheme if the teacher set one, else Canvas's default).
+    private func fetchScales(courseIds: [Int]) async -> [Int: [GradeBand]] {
+        await withTaskGroup(of: (Int, [GradeBand]?).self) { group in
+            for id in courseIds {
+                group.addTask { (id, try? await self.gradingScale(courseId: id)) }
+            }
+            var result: [Int: [GradeBand]] = [:]
+            for await (id, value) in group {
+                if let value, !value.isEmpty { result[id] = value }
+            }
+            return result
+        }
+    }
+
+    private func gradingScale(courseId: Int) async throws -> [GradeBand]? {
+        let course: SchemeCourseDTO = try await getObject(
+            "courses/\(courseId)",
+            query: [URLQueryItem(name: "include[]", value: "grading_scheme")]
+        )
+        return course.gradingScheme?.map {
+            GradeBand(letter: $0.name, minPercent: ($0.value * 100 * 100).rounded() / 100)
+        }
     }
 
     private func postedScore(_ dto: CourseDTO) -> Double? {
@@ -312,8 +391,8 @@ struct CanvasClient {
         return (data, http)
     }
 
-    private func getObject<T: Decodable>(_ path: String) async throws -> T {
-        let (data, _) = try await send(endpoint(path))
+    private func getObject<T: Decodable>(_ path: String, query: [URLQueryItem] = []) async throws -> T {
+        let (data, _) = try await send(endpoint(path, query: query))
         return try JSONDecoder().decode(T.self, from: data)
     }
 
@@ -383,6 +462,26 @@ private struct EnrollmentDTO: Decodable {
         case type
         case computedCurrentScore = "computed_current_score"
         case computedCurrentGrade = "computed_current_grade"
+    }
+}
+
+private struct SchemeCourseDTO: Decodable {
+    let gradingScheme: [SchemeEntryDTO]?
+
+    enum CodingKeys: String, CodingKey {
+        case gradingScheme = "grading_scheme"
+    }
+}
+
+/// Canvas sends each boundary as a two-item array: `["A", 0.94]`.
+private struct SchemeEntryDTO: Decodable {
+    let name: String
+    let value: Double
+
+    init(from decoder: Decoder) throws {
+        var container = try decoder.unkeyedContainer()
+        name = try container.decode(String.self)
+        value = try container.decode(Double.self)
     }
 }
 

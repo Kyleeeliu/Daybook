@@ -7,7 +7,7 @@ Daybook reads your Canvas account and your device calendar and puts them in one 
 ## Features
 
 - **Homework:** what is due today, this week, overdue or missing, grouped by day, with live countdowns. Tap an assignment to open it in Canvas.
-- **Grades:** your current score in every class, an overall average, and a **GPA**.
+- **Grades:** your current score in every class, an overall average, and a **GPA**, plus a GPA for each class. Letters follow each class's own grade boundaries from Canvas, not one general scale.
   - Classes graded on a **0–4 mastery scale** are averaged and converted to a percentage.
   - Classes with no posted grade get an **estimate** from their assignment points, marked with a ★. A switch controls whether estimates count toward your GPA.
 - **Schedule:** your device calendars laid out **hour by hour**, so every event sits at its real start time and length. Overlapping events share the row, and a live line shows the current time.
@@ -37,7 +37,7 @@ The full walkthrough, with troubleshooting, is in **[SETUP.md](SETUP.md)**.
 ## Good to know
 
 - Daybook only shows what the Canvas API returns. Your school may weight grades, hide totals or use its own scale, so treat the numbers as a guide, not an official record.
-- GPA is unweighted (every class counts equally) on the standard 4.0 scale. Change the scale in `Daybook/Format.swift`.
+- GPA is unweighted (every class counts equally) on the standard 4.0 scale. Change the points in `Daybook/Format.swift`.
 - It was built against one school's Canvas. Other schools may behave differently, and issues and pull requests are welcome.
 
 ## Contributing

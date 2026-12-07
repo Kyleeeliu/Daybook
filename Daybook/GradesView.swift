@@ -28,7 +28,7 @@ struct GradesView: View {
 
     /// Unweighted GPA: each counted class weighs the same, on the standard 4.0 scale.
     private var gpa: Double? {
-        let points = counted.compactMap { $0.score.map(Format.gradePoints(for:)) }
+        let points = counted.compactMap(\.gradePoints)
         guard !points.isEmpty else { return nil }
         return points.reduce(0, +) / Double(points.count)
     }
@@ -207,7 +207,15 @@ private struct CourseCard: View {
     @State private var hovering = false
 
     private var letter: String {
-        course.grade ?? course.score.map { Format.letter(for: $0) } ?? "—"
+        (course.letter ?? "—").replacingOccurrences(of: "-", with: "−")
+    }
+
+    private var gpaText: String {
+        course.gradePoints.map { "GPA \(Format.gpa($0))" } ?? "No GPA yet"
+    }
+
+    private var gpaDimmed: Bool {
+        course.gradePoints == nil || (course.estimated && !counts)
     }
 
     private var caption: String {
@@ -238,18 +246,26 @@ private struct CourseCard: View {
                         .lineLimit(1)
                 }
                 Spacer(minLength: 8)
-                HStack(spacing: 4) {
-                    Text(letter)
-                    if course.estimated {
-                        Image(systemName: "star.fill")
-                            .font(.system(size: 9, weight: .bold))
+                VStack(alignment: .trailing, spacing: 5) {
+                    HStack(spacing: 4) {
+                        Text(letter)
+                        if course.estimated {
+                            Image(systemName: "star.fill")
+                                .font(.system(size: 9, weight: .bold))
+                        }
                     }
+                    .font(.system(size: 13, weight: .bold, design: .rounded))
+                    .foregroundStyle(course.score == nil ? DaybookColor.faint : tint)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 5)
+                    .background((course.score == nil ? DaybookColor.faint : tint).opacity(0.13), in: Capsule())
+                    .help("This class's scale: \(course.scaleSummary)")
+                    Text(gpaText)
+                        .font(.system(size: 11.5, weight: .semibold, design: .rounded))
+                        .monospacedDigit()
+                        .foregroundStyle(gpaDimmed ? DaybookColor.faint : DaybookColor.muted)
+                        .contentTransition(.numericText())
                 }
-                .font(.system(size: 13, weight: .bold, design: .rounded))
-                .foregroundStyle(course.score == nil ? DaybookColor.faint : tint)
-                .padding(.horizontal, 10)
-                .padding(.vertical, 5)
-                .background((course.score == nil ? DaybookColor.faint : tint).opacity(0.13), in: Capsule())
             }
             HStack(alignment: .center) {
                 VStack(alignment: .leading, spacing: 2) {
