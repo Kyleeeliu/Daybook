@@ -118,7 +118,7 @@ Your calendar is read on the device and never leaves it.
 ## How Daybook works out your grades
 
 - **Normal classes:** it shows the score Canvas reports.
-- **Mastery classes (scored out of 4):** if a class grades by learning outcomes, Daybook averages the outcome scores, shows it as "Mastery 3.40 of 4", and converts it to a percentage (3.40 ÷ 4 = 85%).
+- **Mastery classes (scored out of 4):** if a class grades by learning outcomes, Daybook averages the outcome scores and shows it as "Mastery 3.40 of 4". That number is the class's **GPA** directly, since it is already on a 4.0 scale. For the percentage and letter shown on the card it is also converted to a percentage (3.40 ÷ 4 = 85%).
 - **Estimated grades (★):** if Canvas posts no grade for a class, Daybook adds up the points from every graded assignment. These are marked with a star, and a switch on the Grades page decides whether they count toward your GPA.
 - **Each class uses its own grade boundaries.** Canvas can give every class a different scale (for example an A might start at 94% in one class and 87.5% in another). Daybook reads each class's scale from Canvas, so the letter on every card matches that class. Hover over a letter on the Mac to see the full scale. If Canvas can't provide one, Daybook falls back to Canvas's default scale (A 94, A− 90, B+ 87, B 84, B− 80, C+ 77, C 74, C− 70, D+ 67, D 64, D− 61).
 - **GPA per class:** every card shows that class's GPA, worked out from its letter.
@@ -139,7 +139,7 @@ Your calendar is read on the device and never leaves it.
 | D− | 0.7 |
 | F | 0.0 |
 
-Mastery classes use the class's percentage scale too, so a 3.40 out of 4 is turned into 85% and then looked up on that class's scale. Your teacher may convert mastery scores differently, and your school may weight classes by credits. These numbers are a guide, not an official record. To change the points, edit `gradePoints(forLetter:)` in `Daybook/Format.swift`.
+Mastery classes skip the table: their 0–4 average is the GPA. The letter on their card comes from the percentage (3.40 out of 4 is 85%) looked up on that class's scale, so it can differ slightly from the GPA. Your teacher may convert mastery scores differently, and your school may weight classes by credits. These numbers are a guide, not an official record. To change the points, edit `gradePoints(forLetter:)` in `Daybook/Format.swift`.
 
 ## Keyboard shortcuts (Mac)
 

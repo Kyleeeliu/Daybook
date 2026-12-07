@@ -52,8 +52,10 @@ extension CourseGrade {
         return (bands.first { rounded >= $0.minPercent } ?? bands.last)?.letter
     }
 
-    /// Grade points for this class on the 4.0 scale, from its letter.
+    /// GPA for this class on the 4.0 scale. A mastery class's 0–4 outcome average is already on that scale,
+    /// so it is used as the GPA directly; every other class goes by its letter.
     var gradePoints: Double? {
+        if let mastery { return min(max(mastery, 0), CanvasClient.masteryMax) }
         guard let score else { return nil }
         if let letter, let points = Format.gradePoints(forLetter: letter) { return points }
         return Format.gradePoints(for: score)
