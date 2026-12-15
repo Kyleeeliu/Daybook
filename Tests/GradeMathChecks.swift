@@ -235,4 +235,26 @@ let outcomes = CourseGrade(
     pointsEarned: nil, pointsPossible: nil, scale: [], breakdown: nil
 )
 near("automatic mastery", GradeDisplay.points(for: outcomes, source: .automatic, scheme: .standard), 3.4)
+
+let now = Date()
+let soon = Calendar.current.date(byAdding: .day, value: 2, to: now) ?? now
+let biology = HomeworkItem(
+    id: "bio", title: "Lab report", courseId: 1, course: "Biology", due: soon,
+    points: 10, missing: true, url: nil, plannableType: "assignment", plannableId: 9,
+    overrideId: nil, done: false
+)
+let math = HomeworkItem(
+    id: "math", title: "Problem set", courseId: 2, course: "Math", due: now,
+    points: nil, missing: false, url: nil, plannableType: "assignment", plannableId: 8,
+    overrideId: nil, done: false
+)
+var finished = biology
+finished.done = true
+check("search matches the class", HomeworkList.includes(biology, filter: .all, courseId: nil, query: "bio", now: now))
+check("search skips another class", !HomeworkList.includes(math, filter: .all, courseId: nil, query: "bio", now: now))
+check("missing stays in this week", HomeworkList.includes(biology, filter: .week, courseId: nil, query: "", now: now))
+check("done is out of all", !HomeworkList.includes(finished, filter: .all, courseId: nil, query: "", now: now))
+check("done is in done", HomeworkList.includes(finished, filter: .done, courseId: nil, query: "", now: now))
+check("course filter", !HomeworkList.includes(biology, filter: .all, courseId: 2, query: "", now: now))
+check("today matches the due day", HomeworkList.includes(math, filter: .today, courseId: nil, query: "", now: now))
 }

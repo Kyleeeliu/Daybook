@@ -45,9 +45,24 @@ struct GradesView: View {
                     Banner(text: error)
                 }
                 if model.loading && model.courses.isEmpty {
-                    SkeletonBlocks(count: 4, height: 140)
+                    VStack(alignment: .leading, spacing: 16) {
+                        Text("Loading grades…")
+                            .font(.system(size: 14, weight: .medium))
+                            .foregroundStyle(DaybookColor.muted)
+                        SkeletonBlocks(count: 4, height: 140)
+                    }
                 } else if model.courses.isEmpty {
-                    EmptyState(icon: "graduationcap", title: "No classes yet", message: "Active Canvas courses will show up here with their current scores.")
+                    EmptyState(
+                        icon: "graduationcap",
+                        title: "No classes yet",
+                        message: "Active Canvas courses will show up here with their current scores."
+                    ) {
+                        Button("Refresh") {
+                            Task { await model.refresh() }
+                        }
+                        .buttonStyle(PrimaryButtonStyle(expand: false))
+                        .disabled(model.loading)
+                    }
                 } else {
                     overview
                         .reveal(0)
@@ -79,21 +94,12 @@ struct GradesView: View {
     }
 
     private var header: some View {
-        HStack(alignment: .top) {
-            VStack(alignment: .leading, spacing: 8) {
-                Eyebrow(text: "Current term")
-                Text("Grades")
-                    .font(.system(size: wide ? 40 : 32, weight: .semibold, design: .serif))
-                    .foregroundStyle(DaybookColor.ink)
-                Text(subtitle)
-                    .font(.system(size: 15))
-                    .foregroundStyle(DaybookColor.muted)
-            }
-            Spacer(minLength: 12)
-            #if os(iOS)
-            AccountMenu()
-            #endif
-        }
+        ScreenHeader(
+            eyebrow: "Current term",
+            title: "Grades",
+            titleSize: wide ? 40 : 32,
+            subtitle: subtitle
+        )
     }
 
     private var subtitle: String {
@@ -299,7 +305,6 @@ private struct CourseCard: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .focusEffectDisabled()
             .accessibilityLabel("\(course.name), grade breakdown")
             sourcePicker
         }
@@ -318,7 +323,7 @@ private struct CourseCard: View {
         .card(radius: 20, lifted: hovering)
         .offset(y: hovering ? -3 : 0)
         .onHover { inside in
-            withAnimation(.spring(response: 0.32, dampingFraction: 0.8)) { hovering = inside }
+            withAnimation(Motion.hover) { hovering = inside }
         }
     }
 

@@ -19,7 +19,9 @@
 		000000000000000000000121 /* LessonsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000120 /* LessonsView.swift */; };
 		00000000000000000000010F /* Components.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000010E /* Components.swift */; };
 		000000000000000000000111 /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000110 /* RootView.swift */; };
-		000000000000000000000113 /* ConnectView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000112 /* ConnectView.swift */; };
+		000000000000000000000123 /* AccountClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000122 /* AccountClient.swift */; };
+		000000000000000000000127 /* GoogleAuth.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000126 /* GoogleAuth.swift */; };
+		000000000000000000000125 /* AccountView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000124 /* AccountView.swift */; };
 		000000000000000000000115 /* HomeworkView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000114 /* HomeworkView.swift */; };
 		000000000000000000000117 /* GradesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000116 /* GradesView.swift */; };
 		000000000000000000000119 /* DayTimeline.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000118 /* DayTimeline.swift */; };
@@ -39,7 +41,9 @@
 		000000000000000000000120 /* LessonsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LessonsView.swift; sourceTree = "<group>"; };
 		00000000000000000000010E /* Components.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Components.swift; sourceTree = "<group>"; };
 		000000000000000000000110 /* RootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RootView.swift; sourceTree = "<group>"; };
-		000000000000000000000112 /* ConnectView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConnectView.swift; sourceTree = "<group>"; };
+		000000000000000000000122 /* AccountClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccountClient.swift; sourceTree = "<group>"; };
+		000000000000000000000126 /* GoogleAuth.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GoogleAuth.swift; sourceTree = "<group>"; };
+		000000000000000000000124 /* AccountView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccountView.swift; sourceTree = "<group>"; };
 		000000000000000000000114 /* HomeworkView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeworkView.swift; sourceTree = "<group>"; };
 		000000000000000000000116 /* GradesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GradesView.swift; sourceTree = "<group>"; };
 		000000000000000000000118 /* DayTimeline.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DayTimeline.swift; sourceTree = "<group>"; };
@@ -89,7 +93,9 @@
 				000000000000000000000120 /* LessonsView.swift */,
 				00000000000000000000010E /* Components.swift */,
 				000000000000000000000110 /* RootView.swift */,
-				000000000000000000000112 /* ConnectView.swift */,
+				000000000000000000000122 /* AccountClient.swift */,
+				000000000000000000000126 /* GoogleAuth.swift */,
+				000000000000000000000124 /* AccountView.swift */,
 				000000000000000000000114 /* HomeworkView.swift */,
 				000000000000000000000116 /* GradesView.swift */,
 				000000000000000000000118 /* DayTimeline.swift */,
@@ -173,7 +179,9 @@
 				000000000000000000000121 /* LessonsView.swift in Sources */,
 				00000000000000000000010F /* Components.swift in Sources */,
 				000000000000000000000111 /* RootView.swift in Sources */,
-				000000000000000000000113 /* ConnectView.swift in Sources */,
+				000000000000000000000123 /* AccountClient.swift in Sources */,
+				000000000000000000000127 /* GoogleAuth.swift in Sources */,
+				000000000000000000000125 /* AccountView.swift in Sources */,
 				000000000000000000000115 /* HomeworkView.swift in Sources */,
 				000000000000000000000117 /* GradesView.swift in Sources */,
 				000000000000000000000119 /* DayTimeline.swift in Sources */,
@@ -224,6 +232,7 @@
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Daybook/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = Daybook;
 				INFOPLIST_KEY_NSHumanReadableCopyright = "Copyright (c) 2026 Kyle Liu. Stealing, selling, or labeling Daybook as your own is not allowed.";
 				INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription = "Daybook reads the Google Calendar on this Mac so your classes sit next to your homework.";
@@ -265,6 +274,7 @@
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Daybook/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = Daybook;
 				INFOPLIST_KEY_NSHumanReadableCopyright = "Copyright (c) 2026 Kyle Liu. Stealing, selling, or labeling Daybook as your own is not allowed.";
 				INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription = "Daybook reads the Google Calendar on this Mac so your classes sit next to your homework.";

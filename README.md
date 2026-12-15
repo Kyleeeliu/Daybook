@@ -2,7 +2,7 @@
 
 A calm homework, grades and schedule app for students who use Canvas. One SwiftUI codebase runs on **iPhone** and **Mac**.
 
-Daybook reads your Canvas account and your device calendar and puts them in one place. There is no server and no account: it talks from your device straight to your school's Canvas.
+Daybook reads your Canvas account and your device calendar and puts them in one place. You create a Daybook account first. That account stores your Canvas token, and the app reads your calendar on the device.
 
 ## Features
 
@@ -41,7 +41,7 @@ Putting it on an iPhone still uses Xcode. The click-by-click version of both, pl
 
 ## Privacy
 
-- Your token stays on the device and is only sent to the Canvas address you enter, over HTTPS. Daybook keeps it in the Keychain. If macOS will not accept the Keychain entry (a self-installed Mac build often has no signing team), it keeps the token in a private file under Application Support instead, readable only by your account.
+- Your Daybook password and Canvas token are saved with your account. The token is also kept in the Keychain on this device (or a private Application Support file, if macOS will not accept the Keychain entry). It is sent to the Canvas address you enter, over HTTPS, and to your account so a later sign-in can restore it. Sign out removes it from this device. It stays on the account until you replace it.
 - Calendar events are read on the device and never uploaded.
 - No analytics, no tracking, no third-party services.
 

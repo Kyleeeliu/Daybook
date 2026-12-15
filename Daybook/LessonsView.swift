@@ -77,7 +77,7 @@ struct LessonsView: View {
                 Tag(text: "Beta", color: DaybookColor.gold)
             }
             Text(Format.longDay(day))
-                .font(.system(size: wide ? 36 : 30, weight: .semibold, design: .serif))
+                .font(.system(size: wide ? 40 : 32, weight: .semibold, design: .serif))
                 .foregroundStyle(DaybookColor.ink)
                 .contentTransition(.interpolate)
                 .lineLimit(1)
@@ -122,8 +122,18 @@ struct LessonsView: View {
     @ViewBuilder
     private var content: some View {
         if model.loading && model.lastUpdated == nil {
-            ProgressView()
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    Text("Loading classes…")
+                        .font(.system(size: 14, weight: .medium))
+                        .foregroundStyle(DaybookColor.muted)
+                    SkeletonBlocks(count: 3, height: 110)
+                }
+                .padding(.horizontal, wide ? 36 : 20)
+                .padding(.vertical, 22)
+                .frame(maxWidth: wide ? 820 : .infinity, alignment: .leading)
+                .frame(maxWidth: .infinity)
+            }
         } else if plan.isEmpty {
             empty
         } else {
@@ -142,43 +152,61 @@ struct LessonsView: View {
             .id(day)
             .transition(
                 .asymmetric(
-                    insertion: .opacity.combined(with: .offset(x: forward ? 40 : -40)),
-                    removal: .opacity.combined(with: .offset(x: forward ? -28 : 28))
+                    insertion: .opacity.combined(with: .offset(x: forward ? 12 : -12)),
+                    removal: .opacity.combined(with: .offset(x: forward ? -8 : 8))
                 )
             )
         }
     }
 
     private var empty: some View {
-        VStack(spacing: 10) {
-            Image(systemName: "book.closed")
-                .font(.system(size: 28, weight: .medium))
-                .foregroundStyle(DaybookColor.gold)
-            Text(emptyTitle)
-                .font(.system(size: 18, weight: .semibold, design: .serif))
-                .foregroundStyle(DaybookColor.ink)
-            Text(emptyDetail)
-                .font(.system(size: 14))
-                .foregroundStyle(DaybookColor.muted)
-                .multilineTextAlignment(.center)
-                .frame(maxWidth: 420)
+        ScrollView {
+            EmptyState(icon: emptyIcon, title: emptyTitle, message: emptyDetail) {
+                switch model.calendarAccess {
+                case .unknown:
+                    Button("Allow calendar access") {
+                        Task { await model.allowCalendar() }
+                    }
+                    .buttonStyle(PrimaryButtonStyle(expand: false))
+                case .denied:
+                    if let url = DaybookCopy.calendarSettingsURL {
+                        Button("Open Settings") { openURL(url) }
+                            .buttonStyle(PrimaryButtonStyle(expand: false))
+                    }
+                case .allowed:
+                    EmptyView()
+                }
+            }
+            .padding(.top, 12)
         }
-        .padding(28)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
-    private var emptyTitle: String {
-        if model.calendarAccess != .allowed && model.lessons.isEmpty {
-            return "Allow calendar access to list classes"
+    private var emptyIcon: String {
+        switch model.calendarAccess {
+        case .unknown: "calendar.badge.plus"
+        case .denied: "calendar.badge.exclamationmark"
+        case .allowed: "book.closed"
         }
-        return "No classes on this day"
+    }
+
+    private var emptyTitle: String {
+        switch model.calendarAccess {
+        case .unknown: "Bring in your calendar"
+        case .denied: "Calendar access is off"
+        case .allowed: "No classes on this day"
+        }
     }
 
     private var emptyDetail: String {
-        if model.calendarAccess != .allowed {
-            return "The Schedule tab asks for calendar access. A Canvas page that names its date, like “Mon, Dec 7”, still shows up here."
+        switch model.calendarAccess {
+        case .unknown:
+            "Daybook lists the classes that meet from the calendars already on this \(DaybookCopy.deviceName). A Canvas page that names its date still shows up on its own."
+        case .denied:
+            "Turn it on in \(DaybookCopy.calendarPrivacy), then come back. A Canvas page that names its date still shows up here."
+        case .allowed:
+            "Nothing on the calendar matches a class, and no Canvas page names this day. Homework and grades still come straight from Canvas."
         }
-        return "Nothing on the calendar matches a class, and no Canvas page names this day. Homework and grades still come straight from Canvas."
     }
 
     private func courseBlock(_ row: DayClass) -> some View {
@@ -245,7 +273,7 @@ struct LessonsView: View {
                         .fixedSize(horizontal: false, vertical: true)
                     if body.count > 360 {
                         Button(open ? "Show less" : "Show the rest") {
-                            withAnimation(.spring(response: 0.35, dampingFraction: 0.86)) {
+                            withAnimation(Motion.settle) {
                                 if open { expanded.remove(lesson.id) } else { expanded.insert(lesson.id) }
                             }
                         }
@@ -297,7 +325,7 @@ struct LessonsView: View {
     private func select(_ date: Date) {
         guard date != day else { return }
         forward = date > day
-        withAnimation(.spring(response: 0.45, dampingFraction: 0.88)) {
+        withAnimation(Motion.settle) {
             day = date
         }
     }
@@ -333,7 +361,7 @@ private struct DayStrip: View {
                 proxy.scrollTo(selected, anchor: .center)
             }
             .onChange(of: selected) { _, value in
-                withAnimation(.spring(response: 0.45, dampingFraction: 0.88)) {
+                withAnimation(Motion.settle) {
                     proxy.scrollTo(value, anchor: .center)
                 }
             }

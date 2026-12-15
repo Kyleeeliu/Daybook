@@ -16,9 +16,9 @@ enum Page: String, CaseIterable, Identifiable {
 
     var icon: String {
         switch self {
-        case .homework: "checklist"
-        case .grades: "chart.bar.fill"
-        case .lessons: "book.closed.fill"
+        case .homework: "list.bullet"
+        case .grades: "chart.bar"
+        case .lessons: "book.closed"
         case .schedule: "calendar"
         }
     }
@@ -48,15 +48,15 @@ struct RootView: View {
     var body: some View {
         ZStack {
             DaybookColor.paper.ignoresSafeArea()
-            if model.connected {
+            if model.gate == .app {
                 AppShell()
                     .transition(.opacity.combined(with: .scale(scale: 0.985)))
             } else {
-                ConnectView()
+                AccountView()
                     .transition(.opacity)
             }
         }
-        .animation(.spring(response: 0.6, dampingFraction: 0.88), value: model.connected)
+        .animation(Motion.settle, value: model.gate)
         .task { model.bootstrap() }
     }
 }
@@ -93,7 +93,7 @@ private struct PhoneShell: View {
             ForEach(Page.allCases) { item in
                 PageView(page: item)
                     .tag(item)
-                    .tabItem { Label(item == .lessons ? "Lessons Beta" : item.title, systemImage: item.icon) }
+                    .tabItem { Label(item.title, systemImage: item.icon) }
             }
         }
     }
@@ -102,12 +102,13 @@ private struct PhoneShell: View {
 
 #if os(macOS)
 private struct MacShell: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var page: Page = .homework
 
     var body: some View {
         HStack(spacing: 0) {
             Sidebar(page: $page)
-                .frame(width: 244)
+                .frame(width: 248)
             Rectangle()
                 .fill(DaybookColor.line)
                 .frame(width: 1)
@@ -115,14 +116,10 @@ private struct MacShell: View {
             ZStack {
                 PageView(page: page)
                     .id(page)
-                    .transition(
-                        .asymmetric(
-                            insertion: .opacity.combined(with: .offset(y: 14)),
-                            removal: .opacity
-                        )
-                    )
+                    .transition(reduceMotion ? .opacity : .opacity.combined(with: .offset(y: 8)))
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .animation(Motion.allowed(reduceMotion), value: page)
         }
         .background(DaybookColor.paper.ignoresSafeArea())
     }
@@ -139,14 +136,10 @@ private struct Sidebar: View {
         VStack(alignment: .leading, spacing: 0) {
             brand
                 .padding(.horizontal, 20)
-                .padding(.top, 14)
-                .padding(.bottom, 30)
+                .padding(.top, 24)
+                .padding(.bottom, 32)
 
-            Eyebrow(text: "Menu", color: DaybookColor.faint)
-                .padding(.horizontal, 22)
-                .padding(.bottom, 8)
-
-            VStack(spacing: 3) {
+            VStack(spacing: 8) {
                 ForEach(Page.allCases) { item in
                     navItem(item)
                 }
@@ -175,37 +168,31 @@ private struct Sidebar: View {
     }
 
     private var brand: some View {
-        HStack(spacing: 12) {
-            LogoMark(size: 34)
-            VStack(alignment: .leading, spacing: 1) {
-                Text("Daybook")
-                    .font(.system(size: 21, weight: .semibold, design: .serif))
-                    .foregroundStyle(DaybookColor.ink)
-                Text(Format.shortDay(Date()))
-                    .font(.system(size: 11.5, weight: .medium))
-                    .foregroundStyle(DaybookColor.muted)
-            }
+        VStack(alignment: .leading, spacing: 4) {
+            Text("Daybook")
+                .font(.system(size: 22, weight: .semibold, design: .serif))
+                .foregroundStyle(DaybookColor.ink)
+            Text(Format.shortDay(Date()))
+                .font(.system(size: 13, weight: .medium))
+                .foregroundStyle(DaybookColor.muted)
         }
+        .accessibilityElement(children: .combine)
     }
 
     private func navItem(_ item: Page) -> some View {
         let selected = page == item
         return Button {
-            withAnimation(.spring(response: 0.42, dampingFraction: 0.84)) {
+            withAnimation(Motion.settle) {
                 page = item
             }
         } label: {
-            HStack(spacing: 11) {
+            HStack(spacing: 10) {
                 Image(systemName: item.icon)
-                    .font(.system(size: 12.5, weight: .semibold))
-                    .foregroundStyle(selected ? Color.white : DaybookColor.muted)
-                    .frame(width: 28, height: 28)
-                    .background(
-                        RoundedRectangle(cornerRadius: 8, style: .continuous)
-                            .fill(selected ? item.tint : DaybookColor.ink.opacity(0.05))
-                    )
+                    .font(.system(size: 15, weight: selected ? .medium : .regular))
+                    .foregroundStyle(selected ? DaybookColor.clay : DaybookColor.muted)
+                    .frame(width: 24, height: 24)
                 Text(item.title)
-                    .font(.system(size: 13.5, weight: selected ? .semibold : .medium))
+                    .font(.system(size: 14, weight: selected ? .semibold : .medium))
                     .foregroundStyle(selected ? DaybookColor.ink : DaybookColor.muted)
                 if item == .lessons {
                     Tag(text: "Beta", color: DaybookColor.gold)
@@ -215,20 +202,24 @@ private struct Sidebar: View {
                     Text(badge.text)
                         .font(.system(size: 11, weight: .bold, design: .rounded))
                         .monospacedDigit()
-                        .foregroundStyle(badge.alert ? Color.white : DaybookColor.muted)
+                        .foregroundStyle(badge.alert ? DaybookColor.clay : DaybookColor.muted)
                         .padding(.horizontal, 7)
                         .padding(.vertical, 2)
-                        .background(Capsule().fill(badge.alert ? DaybookColor.clay : DaybookColor.ink.opacity(0.07)))
+                        .background(Capsule().fill(badge.alert ? DaybookColor.clay.opacity(0.14) : DaybookColor.ink.opacity(0.06)))
                         .contentTransition(.numericText())
                 }
             }
             .padding(.horizontal, 8)
-            .padding(.vertical, 7)
+            .padding(.vertical, 8)
             .background {
                 if selected {
                     RoundedRectangle(cornerRadius: 12, style: .continuous)
-                        .fill(DaybookColor.raised)
-                        .shadow(color: .black.opacity(0.08), radius: 10, y: 4)
+                        .fill(DaybookColor.card)
+                        .shadow(color: .black.opacity(0.04), radius: 6, y: 2)
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                .strokeBorder(DaybookColor.line)
+                        )
                         .matchedGeometryEffect(id: "selection", in: selection)
                 } else if hovered == item {
                     RoundedRectangle(cornerRadius: 12, style: .continuous)
@@ -238,6 +229,7 @@ private struct Sidebar: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(PressableStyle(scale: 0.98))
+        .accessibilityAddTraits(selected ? .isSelected : [])
         .keyboardShortcut(item.shortcut, modifiers: .command)
         .onHover { inside in
             withAnimation(Motion.hover) {
@@ -253,7 +245,8 @@ private struct Sidebar: View {
     private func badge(for item: Page) -> (text: String, alert: Bool)? {
         switch item {
         case .homework:
-            return model.homework.isEmpty ? nil : ("\(model.homework.count)", model.missingCount > 0)
+            let count = model.openHomeworkCount
+            return count == 0 ? nil : ("\(count)", model.missingCount > 0)
         case .grades:
             return nil
         case .lessons:
@@ -277,10 +270,11 @@ private struct Sidebar: View {
                 TimelineView(.everyMinute) { context in
                     Text(updatedText(now: context.date))
                         .font(.system(size: 11))
-                        .foregroundStyle(DaybookColor.muted)
+                        .foregroundStyle(model.error == nil ? DaybookColor.muted : DaybookColor.clay)
                         .lineLimit(1)
                 }
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
             Spacer(minLength: 4)
             Button {
                 Task { await model.refresh() }
@@ -293,7 +287,7 @@ private struct Sidebar: View {
                             .font(.system(size: 12, weight: .semibold))
                     }
                 }
-                .frame(width: 28, height: 28)
+                .frame(width: 36, height: 36)
                 .foregroundStyle(DaybookColor.muted)
                 .contentShape(Rectangle())
             }
@@ -302,11 +296,11 @@ private struct Sidebar: View {
             .disabled(model.loading)
             Menu {
                 Button("About Daybook") { showOwnership = true }
-                Button("Sign out", role: .destructive) { model.disconnect() }
+                Button("Sign out", role: .destructive) { model.signOut() }
             } label: {
                 Image(systemName: "ellipsis")
                     .font(.system(size: 12, weight: .semibold))
-                    .frame(width: 28, height: 28)
+                    .frame(width: 36, height: 36)
                     .foregroundStyle(DaybookColor.muted)
                     .contentShape(Rectangle())
             }
@@ -327,12 +321,7 @@ private struct Sidebar: View {
     }
 
     private func updatedText(now: Date) -> String {
-        guard let last = model.lastUpdated else { return model.loading ? "Syncing…" : "Not synced" }
-        if model.loading { return "Syncing…" }
-        let minutes = Int(now.timeIntervalSince(last) / 60)
-        if minutes < 1 { return "Synced now" }
-        if minutes < 60 { return "Synced \(minutes)m ago" }
-        return "Synced \(minutes / 60)h ago"
+        model.syncDescription(now: now)
     }
 }
 
@@ -367,10 +356,14 @@ private struct UpNextCard: View {
             .padding(.leading, 16)
             .padding(.trailing, 12)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(tint.opacity(0.10), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .background(DaybookColor.card, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .strokeBorder(DaybookColor.line)
+            )
             .overlay(alignment: .leading) {
                 Capsule()
-                    .fill(tint)
+                    .fill(live ? DaybookColor.clay : tint)
                     .frame(width: 3)
                     .padding(.vertical, 12)
                     .padding(.leading, 7)

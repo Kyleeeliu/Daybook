@@ -45,6 +45,21 @@ enum Format {
         return "\(relativeDay(date)), \(time(date))"
     }
 
+    /// Full date and time, for an assignment's own page.
+    static func dueDetail(_ date: Date?) -> String {
+        guard let date else { return "No due date" }
+        return "\(longDay(date)) at \(time(date))"
+    }
+
+    static func ago(_ date: Date, now: Date) -> String {
+        let minutes = Int(now.timeIntervalSince(date) / 60)
+        if minutes < 1 { return "just now" }
+        if minutes < 60 { return "\(minutes)m ago" }
+        let hours = minutes / 60
+        if hours < 48 { return "\(hours)h ago" }
+        return "\(hours / 24)d ago"
+    }
+
     static func countdown(to date: Date?, now: Date) -> (text: String, urgent: Bool)? {
         guard let date else { return nil }
         let seconds = date.timeIntervalSince(now)

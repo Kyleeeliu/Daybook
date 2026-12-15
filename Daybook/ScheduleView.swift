@@ -71,7 +71,7 @@ struct ScheduleView: View {
         VStack(alignment: .leading, spacing: 8) {
             Eyebrow(text: eyebrow, color: day == today ? DaybookColor.clay : DaybookColor.muted)
             Text(Format.longDay(day))
-                .font(.system(size: wide ? 36 : 30, weight: .semibold, design: .serif))
+                .font(.system(size: wide ? 40 : 32, weight: .semibold, design: .serif))
                 .foregroundStyle(DaybookColor.ink)
                 .contentTransition(.interpolate)
                 .lineLimit(1)
@@ -184,8 +184,8 @@ struct ScheduleView: View {
             .id(day)
             .transition(
                 .asymmetric(
-                    insertion: .opacity.combined(with: .offset(x: forward ? 40 : -40)),
-                    removal: .opacity.combined(with: .offset(x: forward ? -28 : 28))
+                    insertion: .opacity.combined(with: .offset(x: forward ? 12 : -12)),
+                    removal: .opacity.combined(with: .offset(x: forward ? -8 : 8))
                 )
             )
         }
@@ -211,7 +211,7 @@ struct ScheduleView: View {
     private func select(_ date: Date) {
         guard date != day else { return }
         forward = date > day
-        withAnimation(.spring(response: 0.45, dampingFraction: 0.88)) {
+        withAnimation(Motion.settle) {
             day = date
         }
     }
@@ -244,7 +244,7 @@ private struct DayStrip: View {
                 .padding(.vertical, 4)
             }
             .onChange(of: selected) { _, value in
-                withAnimation(.spring(response: 0.45, dampingFraction: 0.88)) {
+                withAnimation(Motion.settle) {
                     proxy.scrollTo(value, anchor: .center)
                 }
             }
@@ -430,20 +430,22 @@ private struct DueCard: View {
                     if let url = item.url { openURL(url) }
                 } label: {
                     HStack(alignment: .top, spacing: 10) {
-                        Circle()
-                            .fill(model.tint(courseId: item.courseId))
-                            .frame(width: 8, height: 8)
-                            .padding(.top, 5)
+                        Capsule()
+                            .fill(item.missing ? DaybookColor.clay : model.tint(courseId: item.courseId))
+                            .frame(width: 3, height: 36)
                         VStack(alignment: .leading, spacing: 3) {
                             Text(item.title)
-                                .font(.system(size: 13.5, weight: .semibold))
+                                .font(.system(size: 14.5, weight: .semibold))
                                 .foregroundStyle(DaybookColor.ink)
                                 .multilineTextAlignment(.leading)
                                 .lineLimit(2)
-                            Text("\(item.due.map(Format.time) ?? "") · \(item.course)")
-                                .font(.system(size: 12))
-                                .foregroundStyle(DaybookColor.muted)
+                            Text(item.course)
+                                .font(.system(size: 12.5, weight: .semibold))
+                                .foregroundStyle(model.tint(courseId: item.courseId))
                                 .lineLimit(1)
+                            Text(item.due.map(Format.time) ?? "No due time")
+                                .font(.system(size: 12.5))
+                                .foregroundStyle(DaybookColor.muted)
                         }
                         Spacer(minLength: 0)
                         if item.missing {

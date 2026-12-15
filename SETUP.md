@@ -2,7 +2,7 @@
 
 On a Mac, download **Daybook.app.zip** from the [latest release](https://github.com/Kyleeeliu/Daybook/releases/latest), unzip it, and move **Daybook** to Applications. The first open needs a right-click → **Open**, then **Open** again, because the app is not from the App Store. This guide is the longer version: creating the Canvas token, building from source, and installing on an iPhone.
 
-Daybook has no server and no account. It talks straight from your device to your school's Canvas, and reads your calendar from the device itself.
+You create a Daybook account first. That account stores your Canvas token. The app then talks from your device to your school's Canvas, and reads your calendar from the device itself.
 
 ## What you need
 
@@ -97,19 +97,19 @@ xcodebuild -project Daybook.xcodeproj -scheme Daybook \
   -derivedDataPath .derived-ios CODE_SIGNING_ALLOWED=NO build
 ```
 
-## Step 5: Connect to Canvas
+## Step 5: Create your account
 
-On first launch Daybook shows the welcome screen.
+On first launch Daybook asks you to create an account. There are three steps.
 
-1. Enter your **school's Canvas address**, for example `yourschool.instructure.com`. Pasting a full link is fine.
-2. Paste your **access token** from Step 1.
-3. Click **Connect**.
+1. **Account.** Enter your name, an email, and a password of at least 8 characters. If Daybook sends a confirmation email, open the link, then choose **I've confirmed it**. The page the link opens can be ignored.
+2. **Canvas.** Enter your **school's Canvas address**, for example `yourschool.instructure.com`. Pasting a full link is fine. Paste the **access token** from Step 1 and choose **Save and continue**.
+3. **Calendar.** Choose **Allow calendar access**, or **Not now**. You can turn it on later from the Schedule page.
 
-If it works you land on the Homework page. The token goes into your device Keychain and the address is remembered, so you will not be asked again. You can sign out any time from the menu in the sidebar (Mac) or the avatar (iPhone).
+If the Canvas step works you land on the Homework page. The token is saved to your account and to this device, so the next sign-in does not ask again. You can sign out any time from the menu in the sidebar (Mac) or the avatar (iPhone). Sign out removes the token from this device. It stays on your account until you replace it.
 
 ## Step 6: Allow your calendar
 
-Open the **Schedule** page and click **Allow calendar access**. Daybook then shows every calendar on the device, the same ones Apple's Calendar app uses, laid out hour by hour.
+Account creation asks for calendar access. If you skipped it, open the **Schedule** page and click **Allow calendar access**. Daybook then shows every calendar on the device, the same ones Apple's Calendar app uses, laid out hour by hour.
 
 To see a Google, school or other calendar, add the account to your device first:
 
@@ -184,11 +184,11 @@ Change it to something unique (Step 3).
 
 ## Your privacy
 
-- The token is stored on the device: in the Keychain, or in a private Application Support file if the Keychain will not take it. Sign out to delete it.
-- It is only ever sent to the Canvas address you entered, over HTTPS.
-- There is no server, analytics or tracking.
+- The token is saved with your Daybook account, and on the device: in the Keychain, or in a private Application Support file if the Keychain will not take it. Sign out removes the copy on this device. The account keeps it until you replace it.
+- It is sent to the Canvas address you entered, over HTTPS, and to your Daybook account.
+- There is no analytics or tracking.
 - Calendar events are read locally and are not uploaded.
-- To remove everything, sign out in the app, then delete the app. You can also delete the token in Canvas under Approved Integrations.
+- To remove it from this device, sign out, then delete the app. The account still holds the token until you replace it. You can also delete the token in Canvas under Approved Integrations.
 
 Never commit a token to Git or share a screenshot that shows one.
 
@@ -202,7 +202,8 @@ Daybook is Kyle Liu's software. You may download and use it for yourself. Steali
 Daybook/
   DaybookApp.swift     App entry point and Mac menu commands
   RootView.swift       Sidebar (Mac), tab bar (iPhone), page switching
-  ConnectView.swift    Welcome and sign-in screen
+  AccountView.swift    Create account, sign in, Canvas token, calendar
+  AccountClient.swift  Daybook account requests
   HomeworkView.swift   Homework page
   GradesView.swift     Grades, GPA and the estimate toggle
   ScheduleView.swift   Day strip, side panel and schedule page

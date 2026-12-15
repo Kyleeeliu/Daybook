@@ -41,31 +41,32 @@ extension Color {
 }
 
 enum DaybookColor {
-    static let paper = Color(light: 0xF6F2EA, dark: 0x15130F)
-    static let sidebar = Color(light: 0xEEE8DC, dark: 0x100E0B)
-    static let card = Color(light: 0xFFFDF8, dark: 0x1F1C17)
-    static let raised = Color(light: 0xFFFFFF, dark: 0x2A261F)
-    static let ink = Color(light: 0x1C1915, dark: 0xF3EEE4)
-    static let muted = Color(light: 0x756B5E, dark: 0xA79D8E)
-    static let faint = Color(light: 0xA89E90, dark: 0x6F675C)
-    static let line = Color(light: 0xE6DFD2, dark: 0x2F2A23)
-    static let clay = Color(light: 0xB5482F, dark: 0xEC8A70)
-    static let moss = Color(light: 0x2F6B4F, dark: 0x80C7A3)
-    static let gold = Color(light: 0xB07E22, dark: 0xE6BD68)
-    static let slate = Color(light: 0x4A6FA5, dark: 0x8AABDC)
-    static let now = Color(light: 0xD9442B, dark: 0xFF6A4F)
+    static let paper = Color(light: 0xF6F3EC, dark: 0x1C1B17)
+    static let sidebar = Color(light: 0xF6F3EC, dark: 0x1C1B17)
+    static let card = Color(light: 0xFFFEFA, dark: 0x26241F)
+    static let raised = Color(light: 0xFFFEFA, dark: 0x2E2C26)
+    static let ink = Color(light: 0x25251F, dark: 0xF3F1EA)
+    static let muted = Color(light: 0x77796F, dark: 0xA7A89C)
+    static let faint = Color(light: 0x8C8E84, dark: 0x8A8B80)
+    static let line = Color(light: 0xE5E0D6, dark: 0x3A3832)
+    /// Persimmon. Deadlines and the few things that need a look.
+    static let clay = Color(light: 0xD96545, dark: 0xE58A72)
+    /// Sage. Completed work, and one of the class accents.
+    static let moss = Color(light: 0x82977E, dark: 0xA3B79F)
+    /// Ochre. A class accent.
+    static let gold = Color(light: 0xC69A4B, dark: 0xD4B16A)
+    /// Slate blue. A class accent.
+    static let slate = Color(light: 0x7189A6, dark: 0x93A8C0)
+    static let now = Color(light: 0xD96545, dark: 0xE58A72)
+    /// Ink that stays readable on a tinted icon or badge in both appearances.
+    static let onTint = Color(light: 0xFFFEFA, dark: 0x1C1B17)
 }
 
 enum CoursePalette {
     static let colors: [Color] = [
-        Color(light: 0xC0573E, dark: 0xE88E76),
-        Color(light: 0x4A6FA5, dark: 0x8AABDC),
-        Color(light: 0x5E8C61, dark: 0x92C496),
-        Color(light: 0x8A5A9E, dark: 0xC198D3),
-        Color(light: 0xB8862B, dark: 0xE4BB66),
-        Color(light: 0x2F8A8A, dark: 0x6FC6C6),
-        Color(light: 0xB5577A, dark: 0xE590B0),
-        Color(light: 0x5B5FC7, dark: 0x9C9FF1),
+        DaybookColor.moss,
+        DaybookColor.gold,
+        DaybookColor.slate,
     ]
 
     static func color(at index: Int) -> Color {
@@ -103,7 +104,12 @@ enum DaybookCopy {
 }
 
 enum Motion {
-    static let spring = Animation.spring(response: 0.45, dampingFraction: 0.86)
-    static let quick = Animation.spring(response: 0.3, dampingFraction: 0.8)
+    static let settle = Animation.easeOut(duration: 0.2)
+    static let spring = Animation.easeOut(duration: 0.2)
+    static let quick = Animation.easeOut(duration: 0.16)
     static let hover = Animation.easeOut(duration: 0.18)
+
+    static func allowed(_ reduceMotion: Bool) -> Animation? {
+        reduceMotion ? nil : settle
+    }
 }

@@ -279,7 +279,7 @@ private struct EventBlock: View {
         .opacity(past && !hovering ? 0.58 : 1)
         .scaleEffect(hovering ? 1.015 : 1)
         .onHover { inside in
-            withAnimation(.spring(response: 0.28, dampingFraction: 0.8)) { hovering = inside }
+            withAnimation(Motion.hover) { hovering = inside }
         }
         .help("\(event.title)\n\(Format.timeRange(event.start, event.end))")
     }

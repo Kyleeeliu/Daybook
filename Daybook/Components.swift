@@ -43,12 +43,12 @@ struct CardBackground: ViewModifier {
                 RoundedRectangle(cornerRadius: radius, style: .continuous)
                     .strokeBorder(DaybookColor.line, lineWidth: 1)
             )
-            .shadow(color: .black.opacity(lifted ? 0.10 : 0.035), radius: lifted ? 16 : 6, y: lifted ? 8 : 2)
+            .shadow(color: .black.opacity(lifted ? 0.08 : 0.04), radius: lifted ? 12 : 5, y: lifted ? 6 : 2)
     }
 }
 
 extension View {
-    func card(radius: CGFloat = 18, lifted: Bool = false) -> some View {
+    func card(radius: CGFloat = 16, lifted: Bool = false) -> some View {
         modifier(CardBackground(radius: radius, lifted: lifted))
     }
 
@@ -63,16 +63,20 @@ extension View {
 
 struct Reveal: ViewModifier {
     let index: Int
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var shown = false
 
     func body(content: Content) -> some View {
         content
-            .opacity(shown ? 1 : 0)
-            .offset(y: shown ? 0 : 14)
-            .scaleEffect(shown ? 1 : 0.985, anchor: .top)
+            .opacity(reduceMotion || shown ? 1 : 0)
+            .offset(y: reduceMotion || shown ? 0 : 8)
             .onAppear {
                 guard !shown else { return }
-                withAnimation(.spring(response: 0.55, dampingFraction: 0.86).delay(Double(min(index, 14)) * 0.035)) {
+                if reduceMotion {
+                    shown = true
+                    return
+                }
+                withAnimation(.easeOut(duration: 0.2).delay(Double(min(index, 6)) * 0.03)) {
                     shown = true
                 }
             }
@@ -80,6 +84,7 @@ struct Reveal: ViewModifier {
 }
 
 struct Shimmer: ViewModifier {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var phase: CGFloat = -1
 
     func body(content: Content) -> some View {
@@ -98,6 +103,7 @@ struct Shimmer: ViewModifier {
                 .allowsHitTesting(false)
             }
             .onAppear {
+                guard !reduceMotion else { return }
                 withAnimation(.linear(duration: 1.5).repeatForever(autoreverses: false)) {
                     phase = 1.2
                 }
@@ -119,6 +125,56 @@ struct SkeletonBlocks: View {
             }
         }
         .shimmer()
+    }
+}
+
+struct ScreenHeader<Accessory: View>: View {
+    let eyebrow: String
+    var eyebrowColor: Color = DaybookColor.muted
+    let title: String
+    var titleSize: CGFloat = 36
+    let subtitle: String
+    @ViewBuilder var accessory: () -> Accessory
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 12) {
+            VStack(alignment: .leading, spacing: 8) {
+                Text(eyebrow)
+                    .font(.system(size: 13, weight: .medium))
+                    .foregroundStyle(eyebrowColor)
+                Text(title)
+                    .font(.system(size: titleSize, weight: .semibold, design: .serif))
+                    .foregroundStyle(DaybookColor.ink)
+                    .fixedSize(horizontal: false, vertical: true)
+                Text(subtitle)
+                    .font(.system(size: 15))
+                    .foregroundStyle(DaybookColor.muted)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .contentTransition(.opacity)
+                accessory()
+            }
+            Spacer(minLength: 12)
+            #if os(iOS)
+            AccountMenu()
+            #endif
+        }
+    }
+}
+
+extension ScreenHeader where Accessory == EmptyView {
+    init(
+        eyebrow: String,
+        eyebrowColor: Color = DaybookColor.muted,
+        title: String,
+        titleSize: CGFloat = 36,
+        subtitle: String
+    ) {
+        self.eyebrow = eyebrow
+        self.eyebrowColor = eyebrowColor
+        self.title = title
+        self.titleSize = titleSize
+        self.subtitle = subtitle
+        self.accessory = { EmptyView() }
     }
 }
 
@@ -155,9 +211,9 @@ struct Meta: View {
     var body: some View {
         HStack(spacing: 5) {
             Image(systemName: icon)
-                .font(.system(size: 10.5, weight: .semibold))
+                .font(.system(size: 11, weight: .semibold))
             Text(text)
-                .font(.system(size: 12.5))
+                .font(.system(size: 13))
         }
         .foregroundStyle(DaybookColor.muted)
     }
@@ -180,7 +236,7 @@ struct PillPicker<Value: Hashable>: View {
             ForEach(options) { option in
                 let selected = option.value == selection
                 Button {
-                    withAnimation(.spring(response: 0.36, dampingFraction: 0.82)) {
+                    withAnimation(Motion.settle) {
                         selection = option.value
                     }
                 } label: {
@@ -188,7 +244,7 @@ struct PillPicker<Value: Hashable>: View {
                         .font(.system(size: compact ? 11.5 : 13, weight: selected ? .semibold : .medium))
                         .foregroundStyle(selected ? DaybookColor.paper : DaybookColor.muted)
                         .padding(.horizontal, compact ? 10 : 14)
-                        .padding(.vertical, compact ? 4 : 7)
+                        .padding(.vertical, compact ? 6 : 8)
                         .background {
                             if selected {
                                 Capsule()
@@ -219,7 +275,7 @@ struct CircleIconButton: View {
             Image(systemName: systemName)
                 .font(.system(size: 12.5, weight: .semibold))
                 .foregroundStyle(DaybookColor.ink)
-                .frame(width: 34, height: 34)
+                .frame(width: 38, height: 38)
                 .background(hovering ? DaybookColor.raised : DaybookColor.card, in: Circle())
                 .overlay(Circle().strokeBorder(DaybookColor.line))
                 .contentShape(Circle())
@@ -242,7 +298,7 @@ struct CapsuleButton: View {
                 .font(.system(size: 13, weight: .semibold))
                 .foregroundStyle(highlighted ? DaybookColor.clay : DaybookColor.ink)
                 .padding(.horizontal, 14)
-                .frame(height: 34)
+                .frame(height: 38)
                 .background(hovering ? DaybookColor.raised : DaybookColor.card, in: Capsule())
                 .overlay(Capsule().strokeBorder(highlighted ? DaybookColor.clay.opacity(0.4) : DaybookColor.line))
                 .contentShape(Capsule())
@@ -283,6 +339,7 @@ struct EmptyState<Actions: View>: View {
     let title: String
     let message: String
     @ViewBuilder var actions: Actions
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var float = false
 
     var body: some View {
@@ -312,6 +369,7 @@ struct EmptyState<Actions: View>: View {
         .frame(maxWidth: .infinity)
         .padding(.vertical, 56)
         .onAppear {
+            guard !reduceMotion else { return }
             withAnimation(.easeInOut(duration: 2.6).repeatForever(autoreverses: true)) {
                 float = true
             }
@@ -332,7 +390,7 @@ struct LogoMark: View {
         RoundedRectangle(cornerRadius: size * 0.3, style: .continuous)
             .fill(
                 LinearGradient(
-                    colors: [Color(hex: 0xC8573C), Color(hex: 0xDDA544)],
+                    colors: [Color(hex: 0xD96545), Color(hex: 0xC69A4B)],
                     startPoint: .topLeading,
                     endPoint: .bottomTrailing
                 )
@@ -348,7 +406,7 @@ struct LogoMark: View {
                 RoundedRectangle(cornerRadius: size * 0.3, style: .continuous)
                     .strokeBorder(.white.opacity(0.25), lineWidth: 1)
             )
-            .shadow(color: Color(hex: 0xC8573C).opacity(0.35), radius: size * 0.22, y: size * 0.1)
+            .shadow(color: Color(hex: 0xD96545).opacity(0.28), radius: size * 0.22, y: size * 0.1)
     }
 }
 
@@ -360,7 +418,7 @@ struct Avatar: View {
         Circle()
             .fill(
                 LinearGradient(
-                    colors: [Color(hex: 0x3E7A5C), Color(hex: 0x2B5C76)],
+                    colors: [Color(hex: 0x82977E), Color(hex: 0x7189A6)],
                     startPoint: .topLeading,
                     endPoint: .bottomTrailing
                 )
@@ -441,24 +499,64 @@ struct AnimatedBar: View {
 struct PulseDot: View {
     var color: Color
     var size: CGFloat = 9
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var pulse = false
 
     var body: some View {
         ZStack {
-            Circle()
-                .fill(color.opacity(0.4))
-                .frame(width: size, height: size)
-                .scaleEffect(pulse ? 2.6 : 1)
-                .opacity(pulse ? 0 : 1)
+            if !reduceMotion {
+                Circle()
+                    .fill(color.opacity(0.35))
+                    .frame(width: size, height: size)
+                    .scaleEffect(pulse ? 2.2 : 1)
+                    .opacity(pulse ? 0 : 1)
+            }
             Circle()
                 .fill(color)
                 .frame(width: size, height: size)
         }
         .onAppear {
-            withAnimation(.easeOut(duration: 1.7).repeatForever(autoreverses: false)) {
+            guard !reduceMotion else { return }
+            withAnimation(.easeOut(duration: 1.8).repeatForever(autoreverses: false)) {
                 pulse = true
             }
         }
+    }
+}
+
+struct DrawnCheck: View {
+    var done: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var trim: CGFloat = 0
+
+    var body: some View {
+        ZStack {
+            Circle()
+                .stroke(done ? DaybookColor.moss : DaybookColor.muted, lineWidth: 1.5)
+            CheckStroke()
+                .trim(from: 0, to: done ? trim : 0)
+                .stroke(DaybookColor.moss, style: StrokeStyle(lineWidth: 1.75, lineCap: .round, lineJoin: .round))
+        }
+        .frame(width: 22, height: 22)
+        .onAppear { trim = done ? 1 : 0 }
+        .onChange(of: done) { _, isDone in
+            if reduceMotion || !isDone {
+                trim = isDone ? 1 : 0
+            } else {
+                trim = 0
+                withAnimation(.easeOut(duration: 0.2)) { trim = 1 }
+            }
+        }
+    }
+}
+
+private struct CheckStroke: Shape {
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        path.move(to: CGPoint(x: rect.width * 0.28, y: rect.height * 0.52))
+        path.addLine(to: CGPoint(x: rect.width * 0.44, y: rect.height * 0.68))
+        path.addLine(to: CGPoint(x: rect.width * 0.74, y: rect.height * 0.36))
+        return path
     }
 }
 
@@ -523,7 +621,7 @@ struct AccountMenu: View {
             }
             Button("About Daybook") { showOwnership = true }
             Button(role: .destructive) {
-                model.disconnect()
+                model.signOut()
             } label: {
                 Label("Sign out", systemImage: "rectangle.portrait.and.arrow.right")
             }

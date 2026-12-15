@@ -73,7 +73,7 @@ extension CourseGrade {
     }
 }
 
-struct HomeworkItem: Identifiable, Hashable {
+struct HomeworkItem: Identifiable, Hashable, Codable {
     let id: String
     let title: String
     let courseId: Int?
@@ -82,6 +82,62 @@ struct HomeworkItem: Identifiable, Hashable {
     let points: Double?
     let missing: Bool
     let url: URL?
+    /// Canvas planner type, such as "assignment". Needed to mark the item complete.
+    let plannableType: String
+    let plannableId: Int?
+    var overrideId: Int?
+    var done: Bool
+
+    /// Same assignment can arrive from the planner and from missing submissions.
+    var key: String { "\(courseId ?? 0)-\(plannableId.map(String.init) ?? id)" }
+
+    var statusLabel: String {
+        if done { return "Complete" }
+        if missing { return "Missing" }
+        return "To do"
+    }
+}
+
+enum HomeworkList {
+    enum Filter: Hashable, CaseIterable {
+        case all, today, week, missing, done
+
+        var title: String {
+            switch self {
+            case .all: "All"
+            case .today: "Today"
+            case .week: "This week"
+            case .missing: "Missing"
+            case .done: "Done"
+            }
+        }
+    }
+
+    /// One rule for the list, the tiles, and search. Done items only appear in Done.
+    static func includes(_ item: HomeworkItem, filter: Filter, courseId: Int?, query: String, now: Date) -> Bool {
+        if let courseId, item.courseId != courseId { return false }
+        let needle = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !needle.isEmpty {
+            let haystack = "\(item.title) \(item.course)"
+            if !haystack.localizedStandardContains(needle) { return false }
+        }
+        switch filter {
+        case .done:
+            return item.done
+        case .all:
+            return !item.done
+        case .missing:
+            return !item.done && item.missing
+        case .today:
+            guard !item.done, let due = item.due else { return false }
+            return Calendar.current.isDate(due, inSameDayAs: now)
+        case .week:
+            guard !item.done, let due = item.due else { return false }
+            let start = Calendar.current.startOfDay(for: now)
+            let end = Calendar.current.date(byAdding: .day, value: 7, to: start) ?? start
+            return due >= start && due < end
+        }
+    }
 }
 
 struct CanvasSnapshot {
@@ -427,7 +483,11 @@ struct CanvasClient {
                     due: parseDate(row.dueAt),
                     points: row.pointsPossible?.value,
                     missing: true,
-                    url: absolute(row.htmlUrl)
+                    url: absolute(row.htmlUrl),
+                    plannableType: "assignment",
+                    plannableId: row.id,
+                    overrideId: nil,
+                    done: false
                 )
             )
         }
@@ -449,7 +509,11 @@ struct CanvasClient {
                     due: due,
                     points: row.plannable?.pointsPossible?.value,
                     missing: row.submissions?.missing == true,
-                    url: absolute(row.htmlUrl)
+                    url: absolute(row.htmlUrl),
+                    plannableType: row.plannableType ?? "assignment",
+                    plannableId: row.plannableId,
+                    overrideId: row.plannerOverride?.id,
+                    done: row.plannerOverride?.markedComplete == true
                 )
             )
         }
@@ -485,8 +549,67 @@ struct CanvasClient {
         return url
     }
 
+    /// Marks a planner item done, or reopens it. Creates the Canvas override the first time.
+    func setComplete(_ item: HomeworkItem, done: Bool) async throws -> Int {
+        guard let plannableId = item.plannableId else {
+            throw CanvasError.message("Canvas didn't include an id for this assignment.")
+        }
+        if let overrideId = item.overrideId {
+            return try await updateOverride(overrideId, done: done)
+        }
+        do {
+            return try await createOverride(type: item.plannableType, id: plannableId, done: done)
+        } catch {
+            if let existing = try? await findOverride(type: item.plannableType, id: plannableId) {
+                return try await updateOverride(existing, done: done)
+            }
+            throw error
+        }
+    }
+
+    private func createOverride(type: String, id: Int, done: Bool) async throws -> Int {
+        let created: PlannerOverrideDTO = try await write(
+            "POST",
+            "planner/overrides",
+            json: ["plannable_type": type, "plannable_id": id, "marked_complete": done]
+        )
+        return created.id
+    }
+
+    private func updateOverride(_ id: Int, done: Bool) async throws -> Int {
+        let updated: PlannerOverrideDTO = try await write(
+            "PUT",
+            "planner/overrides/\(id)",
+            json: ["marked_complete": done]
+        )
+        return updated.id
+    }
+
+    private func findOverride(type: String, id: Int) async throws -> Int? {
+        let rows: [PlannerOverrideDTO] = try await get("planner/overrides", query: [URLQueryItem(name: "per_page", value: "50")])
+        return rows.first { $0.plannableType == type && $0.plannableId == id }?.id
+    }
+
+    private func write<T: Decodable>(_ method: String, _ path: String, json: [String: Any]) async throws -> T {
+        var request = URLRequest(url: endpoint(path))
+        request.httpMethod = method
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        request.httpBody = try JSONSerialization.data(withJSONObject: json)
+        let (data, _) = try await send(request)
+        do {
+            return try JSONDecoder().decode(T.self, from: data)
+        } catch {
+            throw CanvasError.message("Canvas didn't confirm that update.")
+        }
+    }
+
     private func send(_ url: URL) async throws -> (Data, HTTPURLResponse?) {
-        var request = URLRequest(url: url)
+        try await send(URLRequest(url: url))
+    }
+
+    private func send(_ request: URLRequest) async throws -> (Data, HTTPURLResponse?) {
+        var request = request
         request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         let (data, response) = try await URLSession.shared.data(for: request)
         let http = response as? HTTPURLResponse
@@ -774,6 +897,7 @@ private struct PlannerDTO: Decodable {
     let htmlUrl: String?
     let plannable: PlannableDTO?
     let submissions: SubmissionDTO?
+    let plannerOverride: PlannerOverrideDTO?
 
     enum CodingKeys: String, CodingKey {
         case plannable, submissions
@@ -783,6 +907,21 @@ private struct PlannerDTO: Decodable {
         case plannableType = "plannable_type"
         case plannableDate = "plannable_date"
         case htmlUrl = "html_url"
+        case plannerOverride = "planner_override"
+    }
+}
+
+private struct PlannerOverrideDTO: Decodable {
+    let id: Int
+    let plannableType: String?
+    let plannableId: Int?
+    let markedComplete: Bool?
+
+    enum CodingKeys: String, CodingKey {
+        case id
+        case plannableType = "plannable_type"
+        case plannableId = "plannable_id"
+        case markedComplete = "marked_complete"
     }
 }
 
