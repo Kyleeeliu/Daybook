@@ -44,6 +44,62 @@ struct DayClass: Identifiable, Hashable {
     var id: Int { courseId }
 }
 
+/// One Canvas course, with its modules in the order the teacher published them.
+struct CourseOutline: Identifiable, Hashable {
+    let courseId: Int
+    let course: String
+    let modules: [CourseModule]
+
+    var id: Int { courseId }
+
+    var itemCount: Int {
+        modules.reduce(0) { $0 + $1.items.filter { $0.type != "SubHeader" }.count }
+    }
+}
+
+struct CourseModule: Identifiable, Hashable {
+    let id: Int
+    let name: String
+    let items: [CourseModuleItem]
+}
+
+struct CourseModuleItem: Identifiable, Hashable {
+    let id: Int
+    let title: String
+    let type: String
+    let indent: Int
+    let url: URL?
+}
+
+/// Which module to open first. Prefers an item dated nearest today. With no dates, opens the last module that has items.
+enum ModuleFocus {
+    static func module(in modules: [CourseModule], on day: Date = Date(), now: Date = Date()) -> CourseModule? {
+        let calendar = Calendar.current
+        let day = calendar.startOfDay(for: day)
+        var bestId: Int?
+        var bestDistance = Int.max
+        var bestIsFuture = false
+        for module in modules {
+            for item in module.items where item.type != "SubHeader" {
+                for mention in LessonDates.mentions(in: item.title, now: now) {
+                    let date = calendar.startOfDay(for: mention.date)
+                    let delta = calendar.dateComponents([.day], from: day, to: date).day ?? 0
+                    let distance = abs(delta)
+                    let isFuture = delta >= 0
+                    let closer = distance < bestDistance
+                    let sameDayPreferFuture = distance == bestDistance && isFuture && !bestIsFuture
+                    guard closer || sameDayPreferFuture else { continue }
+                    bestDistance = distance
+                    bestIsFuture = isFuture
+                    bestId = module.id
+                }
+            }
+        }
+        if let bestId, let match = modules.first(where: { $0.id == bestId }) { return match }
+        return modules.last { $0.items.contains { $0.type != "SubHeader" } }
+    }
+}
+
 /// A module item before it is turned into a lesson.
 struct ModuleItemInput: Hashable {
     let id: Int

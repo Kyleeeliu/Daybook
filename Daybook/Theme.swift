@@ -103,6 +103,19 @@ enum DaybookCopy {
     }
 }
 
+enum DaybookLayout {
+    /// Page titles shrink with the window instead of jumping between two sizes.
+    static func title(_ width: CGFloat) -> CGFloat {
+        min(40, max(26, width * 0.046))
+    }
+
+    static func inset(_ width: CGFloat) -> CGFloat {
+        if width >= 1100 { return 40 }
+        if width >= 800 { return 28 }
+        return 16
+    }
+}
+
 enum Motion {
     static let settle = Animation.easeOut(duration: 0.2)
     static let spring = Animation.easeOut(duration: 0.2)

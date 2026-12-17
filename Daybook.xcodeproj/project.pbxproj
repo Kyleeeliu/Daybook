@@ -26,6 +26,7 @@
 		000000000000000000000117 /* GradesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000116 /* GradesView.swift */; };
 		000000000000000000000119 /* DayTimeline.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000118 /* DayTimeline.swift */; };
 		00000000000000000000011B /* ScheduleView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000011A /* ScheduleView.swift */; };
+		000000000000000000000129 /* DashboardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000128 /* DashboardView.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -48,6 +49,7 @@
 		000000000000000000000116 /* GradesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GradesView.swift; sourceTree = "<group>"; };
 		000000000000000000000118 /* DayTimeline.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DayTimeline.swift; sourceTree = "<group>"; };
 		00000000000000000000011A /* ScheduleView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScheduleView.swift; sourceTree = "<group>"; };
+		000000000000000000000128 /* DashboardView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DashboardView.swift; sourceTree = "<group>"; };
 		A10000000000000000000008 /* Daybook.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Daybook.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
@@ -100,6 +102,7 @@
 				000000000000000000000116 /* GradesView.swift */,
 				000000000000000000000118 /* DayTimeline.swift */,
 				00000000000000000000011A /* ScheduleView.swift */,
+				000000000000000000000128 /* DashboardView.swift */,
 			);
 			path = Daybook;
 			sourceTree = "<group>";
@@ -186,6 +189,7 @@
 				000000000000000000000117 /* GradesView.swift in Sources */,
 				000000000000000000000119 /* DayTimeline.swift in Sources */,
 				00000000000000000000011B /* ScheduleView.swift in Sources */,
+				000000000000000000000129 /* DashboardView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

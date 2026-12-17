@@ -11,7 +11,7 @@ struct DaybookApp: App {
                 .environment(model)
                 .tint(DaybookColor.clay)
                 #if os(macOS)
-                .frame(minWidth: 940, minHeight: 620)
+                .frame(minWidth: 640, minHeight: 480)
                 #endif
                 .sheet(isPresented: $showOwnership) {
                     OwnershipNotice()
@@ -24,6 +24,21 @@ struct DaybookApp: App {
         .commands {
             CommandGroup(replacing: .appInfo) {
                 Button("About Daybook") { showOwnership = true }
+            }
+            CommandGroup(after: .appSettings) {
+                Button("Sign Out") { model.signOut() }
+            }
+            CommandMenu("Go") {
+                Button("Dashboard") { model.page = .dashboard }
+                    .keyboardShortcut("0", modifiers: .command)
+                Button("Homework") { model.page = .homework }
+                    .keyboardShortcut("1", modifiers: .command)
+                Button("Grades") { model.page = .grades }
+                    .keyboardShortcut("2", modifiers: .command)
+                Button("Modules") { model.page = .lessons }
+                    .keyboardShortcut("3", modifiers: .command)
+                Button("Schedule") { model.page = .schedule }
+                    .keyboardShortcut("4", modifiers: .command)
             }
             CommandGroup(after: .sidebar) {
                 Button("Refresh") {

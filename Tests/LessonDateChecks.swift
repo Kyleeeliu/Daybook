@@ -100,5 +100,25 @@ func runLessonDateChecks() -> Int {
     check("shared word is not a guess", CourseMatch.match(title: "Biology", courses: catalog) == nil)
     check("full name still matches", CourseMatch.match(title: "Evolutionary Biology", courses: catalog)?.id == 1)
 
+    let today = Calendar.current.date(from: DateComponents(year: 2026, month: 12, day: 15))!
+    let dated = [
+        CourseModule(id: 1, name: "Unit 1", items: [
+            CourseModuleItem(id: 1, title: "Day 1 | Mon, Dec 7", type: "Page", indent: 0, url: nil),
+        ]),
+        CourseModule(id: 2, name: "Unit 2", items: [
+            CourseModuleItem(id: 2, title: "Day 2 | Wed, Dec 16", type: "Page", indent: 0, url: nil),
+        ]),
+    ]
+    check("nearest dated module", ModuleFocus.module(in: dated, on: today, now: now)?.id == 2)
+    let undated = [
+        CourseModule(id: 3, name: "Intro", items: [
+            CourseModuleItem(id: 3, title: "Welcome", type: "Page", indent: 0, url: nil),
+        ]),
+        CourseModule(id: 4, name: "Unit 2", items: [
+            CourseModuleItem(id: 4, title: "Notes", type: "Page", indent: 0, url: nil),
+        ]),
+    ]
+    check("undated opens the last module", ModuleFocus.module(in: undated, on: today, now: now)?.id == 4)
+
     return failed
 }

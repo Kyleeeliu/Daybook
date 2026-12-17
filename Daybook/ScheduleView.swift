@@ -18,7 +18,7 @@ struct ScheduleView: View {
     var body: some View {
         VStack(spacing: 0) {
             header
-                .padding(.horizontal, wide ? 36 : 20)
+                .padding(.horizontal, DaybookLayout.inset(width))
                 .padding(.top, wide ? 28 : 10)
                 .padding(.bottom, 16)
             if model.calendarAccess == .allowed {
@@ -71,7 +71,7 @@ struct ScheduleView: View {
         VStack(alignment: .leading, spacing: 8) {
             Eyebrow(text: eyebrow, color: day == today ? DaybookColor.clay : DaybookColor.muted)
             Text(Format.longDay(day))
-                .font(.system(size: wide ? 40 : 32, weight: .semibold, design: .serif))
+                .font(.system(size: DaybookLayout.title(width), weight: .semibold, design: .serif))
                 .foregroundStyle(DaybookColor.ink)
                 .contentTransition(.interpolate)
                 .lineLimit(1)

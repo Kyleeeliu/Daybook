@@ -31,8 +31,8 @@ struct HomeworkView: View {
                 }
                 content
             }
-            .padding(.horizontal, wide ? 40 : 16)
-            .padding(.top, wide ? 32 : 16)
+            .padding(.horizontal, DaybookLayout.inset(width))
+            .padding(.top, wide ? 28 : 16)
             .padding(.bottom, 48)
             .frame(maxWidth: 1060, alignment: .leading)
             .frame(maxWidth: .infinity)
@@ -59,7 +59,7 @@ struct HomeworkView: View {
                 .font(.system(size: 13, weight: .medium))
                 .foregroundStyle(DaybookColor.muted)
             Text(greetingLine)
-                .font(.system(size: wide ? 40 : 32, weight: .semibold, design: .serif))
+                .font(.system(size: DaybookLayout.title(width), weight: .semibold, design: .serif))
                 .foregroundStyle(DaybookColor.ink)
                 .fixedSize(horizontal: false, vertical: true)
             Text(summary)

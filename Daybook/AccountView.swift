@@ -572,7 +572,7 @@ private struct HeroPanel: View {
                 VStack(alignment: .leading, spacing: 16) {
                     FeatureRow(icon: "checklist", title: "Homework", text: "Everything due in the next two weeks")
                     FeatureRow(icon: "chart.bar.fill", title: "Grades", text: "Live scores from every class")
-                    FeatureRow(icon: "book.closed.fill", title: "Lessons", text: "What each class is covering", beta: true)
+                    FeatureRow(icon: "square.stack.3d.up.fill", title: "Modules", text: "Each class, opened by module")
                     FeatureRow(icon: "calendar", title: "Schedule", text: "Your calendars, hour by hour")
                 }
                 .padding(.top, 20)

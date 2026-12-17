@@ -8,5 +8,7 @@ xcuserdata/
 .DS_Store
 .env
 .env.*
+site/node_modules/
+site/.next/
 *.xcarchive
 *.ipa

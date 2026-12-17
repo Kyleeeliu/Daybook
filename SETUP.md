@@ -154,9 +154,9 @@ The table above is the scheme Daybook starts with. Mastery classes can skip it: 
 
 | Keys | Action |
 |---|---|
-| ⌘1, ⌘2, ⌘3, ⌘4 | Homework, Grades, Lessons, Schedule |
+| ⌘1, ⌘2, ⌘3, ⌘4 | Homework, Grades, Modules, Schedule |
 | ⌘R | Refresh |
-| ⌘← and ⌘→ | Previous and next day on Lessons and Schedule |
+| ⌘← and ⌘→ | Previous and next day on Schedule |
 | ⌘T | Jump to today |
 
 ## Troubleshooting
@@ -207,7 +207,7 @@ Daybook/
   HomeworkView.swift   Homework page
   GradesView.swift     Grades, GPA and the estimate toggle
   ScheduleView.swift   Day strip, side panel and schedule page
-  LessonsView.swift    What each class is covering, by day
+  LessonsView.swift    Course modules, one class at a time
   LessonPlan.swift     Which Canvas pages belong to which day
   DayTimeline.swift    The hour-by-hour timeline layout
   CanvasClient.swift   Canvas API calls (courses, planner, mastery, points)

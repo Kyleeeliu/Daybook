@@ -16,6 +16,7 @@ enum AccountGate: Equatable {
 @Observable
 final class AppModel {
     var gate: AccountGate = .restoring
+    var page: Page = .dashboard
     var accountEmail: String?
     var tokenDraft = ""
     var hostDraft = CanvasHost.saved ?? ""
@@ -28,6 +29,8 @@ final class AppModel {
     var pendingComplete: Set<String> = []
     var lessons: [ClassLesson] = []
     var lessonNotes: [String: String] = [:]
+    var outlines: [CourseOutline] = []
+    var moduleCourseId: Int?
     var events: [ScheduleEvent] = []
     var loading = false
     var googleLoading = false
@@ -285,6 +288,8 @@ final class AppModel {
         homework = []
         lessons = []
         lessonNotes = [:]
+        outlines = []
+        moduleCourseId = nil
         events = []
         pendingComplete = []
         lastUpdated = nil
@@ -426,6 +431,12 @@ final class AppModel {
         homework = open + done
         lessons = result.lessons
         lessonNotes = [:]
+        outlines = result.outlines
+        if let moduleCourseId, !result.outlines.contains(where: { $0.courseId == moduleCourseId }) {
+            self.moduleCourseId = result.outlines.first?.courseId
+        } else if moduleCourseId == nil {
+            moduleCourseId = result.outlines.first?.courseId
+        }
         userName = result.userName ?? accountName
         lastUpdated = Date()
     }
@@ -539,6 +550,11 @@ final class AppModel {
             on: day,
             calendarKnown: known
         )
+    }
+
+    func outline(for courseId: Int?) -> CourseOutline? {
+        guard let courseId else { return outlines.first }
+        return outlines.first { $0.courseId == courseId } ?? outlines.first
     }
 
     func lessons(on day: Date) -> [ClassLesson] {

@@ -145,6 +145,7 @@ struct CanvasSnapshot {
     let courses: [CourseGrade]
     let homework: [HomeworkItem]
     let lessons: [ClassLesson]
+    let outlines: [CourseOutline]
 }
 
 enum CanvasError: LocalizedError {
@@ -198,7 +199,8 @@ struct CanvasClient {
             userName: await user,
             courses: bundle.courses,
             homework: merge(planner: plannerRows, missing: missingRows, courses: bundle.courses),
-            lessons: bundle.lessons
+            lessons: bundle.lessons,
+            outlines: bundle.outlines
         )
     }
 
@@ -221,7 +223,7 @@ struct CanvasClient {
         let unique = rows.filter { seen.insert($0.id).inserted }
         let ids = unique.map(\.id)
         let names = Dictionary(uniqueKeysWithValues: unique.map { ($0.id, Self.clean($0.name).name) })
-        async let lessonsTask = fetchLessons(for: unique, names: names)
+        async let courseWorkTask = fetchCourseWork(for: unique, names: names)
         async let masteryTask = fetchMastery(courseIds: ids)
         async let scalesTask = fetchScales(courseIds: ids)
         let mastery = await masteryTask
@@ -265,7 +267,8 @@ struct CanvasClient {
             )
         }
         let grades = mapped.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
-        return CourseBundle(courses: grades, lessons: await lessonsTask)
+        let work = await courseWorkTask
+        return CourseBundle(courses: grades, lessons: work.lessons, outlines: work.outlines)
     }
 
     func pagePlainText(courseId: Int, pageURL: String) async -> String? {
@@ -278,40 +281,66 @@ struct CanvasClient {
         return String(text.prefix(4000))
     }
 
-    private func fetchLessons(for courses: [CourseDTO], names: [Int: String]) async -> [ClassLesson] {
-        await withTaskGroup(of: [ClassLesson].self) { group in
+    private func fetchCourseWork(for courses: [CourseDTO], names: [Int: String]) async -> CourseWork {
+        await withTaskGroup(of: CourseWork.self) { group in
             for course in courses {
                 group.addTask {
-                    guard let modules = try? await self.modules(courseId: course.id) else { return [] }
-                    let items = modules
-                        .sorted { ($0.position ?? .max) < ($1.position ?? .max) }
-                        .flatMap { module in
-                            (module.items ?? [])
-                                .sorted { ($0.position ?? .max) < ($1.position ?? .max) }
-                                .compactMap { item -> ModuleItemInput? in
-                                    if item.published == false { return nil }
-                                    return ModuleItemInput(
-                                        id: item.id,
-                                        moduleName: module.name,
-                                        title: item.title,
-                                        type: item.type,
-                                        pageURL: item.pageUrl,
-                                        htmlURL: item.htmlUrl,
-                                        due: parseDate(item.contentDetails?.dueAt)
-                                    )
-                                }
+                    guard let modules = try? await self.modules(courseId: course.id) else {
+                        return CourseWork(lessons: [], outlines: [])
+                    }
+                    let courseName = names[course.id] ?? Self.clean(course.name).name
+                    let sorted = modules.sorted { ($0.position ?? .max) < ($1.position ?? .max) }
+                    var outlineModules: [CourseModule] = []
+                    var inputs: [ModuleItemInput] = []
+                    for module in sorted {
+                        let rows = (module.items ?? []).sorted { ($0.position ?? .max) < ($1.position ?? .max) }
+                        var visible: [CourseModuleItem] = []
+                        for item in rows {
+                            if item.published == false { continue }
+                            let title = item.title.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+                            if title.isEmpty { continue }
+                            visible.append(
+                                CourseModuleItem(
+                                    id: item.id,
+                                    title: title,
+                                    type: item.type,
+                                    indent: max(0, item.indent ?? 0),
+                                    url: self.absolute(item.htmlUrl)
+                                )
+                            )
+                            inputs.append(
+                                ModuleItemInput(
+                                    id: item.id,
+                                    moduleName: module.name,
+                                    title: item.title,
+                                    type: item.type,
+                                    pageURL: item.pageUrl,
+                                    htmlURL: item.htmlUrl,
+                                    due: parseDate(item.contentDetails?.dueAt)
+                                )
+                            )
                         }
-                    return LessonPlan.lessons(
+                        let name = module.name.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+                        outlineModules.append(CourseModule(id: module.id, name: name.isEmpty ? "Module" : name, items: visible))
+                    }
+                    let lessons = LessonPlan.lessons(
                         courseId: course.id,
-                        course: names[course.id] ?? Self.clean(course.name).name,
+                        course: courseName,
                         section: self.sectionName(for: course),
-                        items: items
+                        items: inputs
                     )
+                    let outline = CourseOutline(courseId: course.id, course: courseName, modules: outlineModules)
+                    return CourseWork(lessons: lessons, outlines: [outline])
                 }
             }
-            var all: [ClassLesson] = []
-            for await rows in group { all.append(contentsOf: rows) }
-            return all
+            var lessons: [ClassLesson] = []
+            var outlines: [CourseOutline] = []
+            for await work in group {
+                lessons.append(contentsOf: work.lessons)
+                outlines.append(contentsOf: work.outlines)
+            }
+            outlines.sort { $0.course.localizedCaseInsensitiveCompare($1.course) == .orderedAscending }
+            return CourseWork(lessons: lessons, outlines: outlines)
         }
     }
 
@@ -671,9 +700,15 @@ private struct UserDTO: Decodable {
     }
 }
 
+private struct CourseWork {
+    var lessons: [ClassLesson]
+    var outlines: [CourseOutline]
+}
+
 private struct CourseBundle {
     var courses: [CourseGrade]
     var lessons: [ClassLesson]
+    var outlines: [CourseOutline]
 }
 
 private struct CourseDTO: Decodable {
@@ -721,6 +756,7 @@ private struct EnrollmentDTO: Decodable {
 }
 
 private struct ModuleDTO: Decodable {
+    let id: Int
     let name: String
     let position: Int?
     let items: [ModuleItemDTO]?
@@ -731,13 +767,14 @@ private struct ModuleItemDTO: Decodable {
     let title: String
     let type: String
     let position: Int?
+    let indent: Int?
     let published: Bool?
     let htmlUrl: String?
     let pageUrl: String?
     let contentDetails: ModuleContentDTO?
 
     enum CodingKeys: String, CodingKey {
-        case id, title, type, position, published
+        case id, title, type, position, indent, published
         case htmlUrl = "html_url"
         case pageUrl = "page_url"
         case contentDetails = "content_details"
@@ -749,6 +786,7 @@ private struct ModuleItemDTO: Decodable {
         title = (try? container.decodeIfPresent(String.self, forKey: .title)) ?? ""
         type = (try? container.decodeIfPresent(String.self, forKey: .type)) ?? ""
         position = try? container.decodeIfPresent(Int.self, forKey: .position)
+        indent = try? container.decodeIfPresent(Int.self, forKey: .indent)
         published = try? container.decodeIfPresent(Bool.self, forKey: .published)
         htmlUrl = try? container.decodeIfPresent(String.self, forKey: .htmlUrl)
         pageUrl = try? container.decodeIfPresent(String.self, forKey: .pageUrl)

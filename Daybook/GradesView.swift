@@ -76,7 +76,7 @@ struct GradesView: View {
                     }
                 }
             }
-            .padding(.horizontal, wide ? 44 : 20)
+            .padding(.horizontal, DaybookLayout.inset(width))
             .padding(.top, wide ? 30 : 10)
             .padding(.bottom, 56)
             .frame(maxWidth: 1060, alignment: .leading)
@@ -97,7 +97,7 @@ struct GradesView: View {
         ScreenHeader(
             eyebrow: "Current term",
             title: "Grades",
-            titleSize: wide ? 40 : 32,
+            titleSize: DaybookLayout.title(width),
             subtitle: subtitle
         )
     }
