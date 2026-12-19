@@ -34,61 +34,6 @@ func runLessonDateChecks() -> Int {
     check("january is next year", january.count == 1 && day(january[0].date) == (2027, 1, 5))
     check("day number", LessonDates.dayNumber(in: "Unit 4 | Day 28 | Intelligence") == 28)
 
-    let civ: [ModuleItemInput] = [
-        ModuleItemInput(id: 1, moduleName: "Unit 4", title: "Day 29 Schedule -- Mon, Dec 7 (B, C)", type: "Page", pageURL: "day-29", htmlURL: "https://canvas.example/1", due: nil),
-        ModuleItemInput(id: 2, moduleName: "Unit 4", title: "Antigone slides", type: "File", pageURL: nil, htmlURL: "https://canvas.example/2", due: nil),
-        ModuleItemInput(id: 3, moduleName: "Unit 4", title: "Day 29 Homework -- due by beginning of class on Wed, Dec 9 (B, C)", type: "Assignment", pageURL: nil, htmlURL: nil, due: Calendar.current.date(from: DateComponents(year: 2026, month: 12, day: 9))),
-    ]
-    let civLessons = LessonPlan.lessons(courseId: 1, course: "Civilization", section: "C", items: civ, now: now)
-    check("one civ lesson", civLessons.count == 1)
-    check("civ on dec 7", civLessons.first.map { day($0.dates[0]) == (2026, 12, 7) } ?? false)
-    check("slides attached", civLessons.first?.materials.count == 1)
-    check("homework not a lesson", civLessons.allSatisfy { !$0.title.lowercased().contains("homework") })
-
-    let due = Calendar.current.date(from: DateComponents(year: 2026, month: 12, day: 8, hour: 10))!
-    let earlier = Calendar.current.date(from: DateComponents(year: 2026, month: 12, day: 4, hour: 10))!
-    let bio: [ModuleItemInput] = [
-        ModuleItemInput(id: 10, moduleName: "Unit 4", title: "Day 27 Homework", type: "Assignment", pageURL: nil, htmlURL: nil, due: earlier),
-        ModuleItemInput(id: 11, moduleName: "Unit 4", title: "Unit 4 | Day 28 | Intelligence and Problem Solving", type: "Page", pageURL: "day-28", htmlURL: nil, due: nil),
-        ModuleItemInput(id: 12, moduleName: "Unit 4", title: "Unit 4 | Day 28 | Homework", type: "Assignment", pageURL: nil, htmlURL: nil, due: due),
-    ]
-    let bioLessons = LessonPlan.lessons(courseId: 2, course: "Biology", section: nil, items: bio, now: now)
-    check("biology lesson undated", bioLessons.count == 1 && bioLessons[0].dates.isEmpty)
-    let monday = Calendar.current.date(from: DateComponents(year: 2026, month: 12, day: 7))!
-    let meeting = ClassMeeting(courseId: 2, day: monday)
-    check("shows on class day", LessonPlan.covers(bioLessons[0], on: monday, meetings: [meeting], calendarKnown: true))
-    let sunday = Calendar.current.date(from: DateComponents(year: 2026, month: 12, day: 6))!
-    check("hides the day before class", !LessonPlan.covers(bioLessons[0], on: sunday, meetings: [meeting], calendarKnown: true))
-
-    let plain = LessonText.plain("<p>Greek society</p><ul><li>Antigone</li></ul>")
-    check("plain text", plain.contains("Greek society") && plain.contains("Antigone") && !plain.contains("<"))
-
-    let page = """
-    UNIT 4 2026-2027: DUTY -- HOW DO I DECIDE WHAT'S RIGHT?
-    Unit 4: Duty: How do I decide what's right? Let's jump into Greek society and Antigone!
-    """
-    let scheduleTitle = "Day 29 (Unit 4, Day 1) Schedule -- Mon, Dec 7 (B, C)"
-    check(
-        "topic is the question",
-        LessonText.topic(in: page, title: scheduleTitle) == "Unit 4: Duty: How do I decide what's right?"
-    )
-
-    let nine = Calendar.current.date(from: DateComponents(year: 2026, month: 12, day: 7, hour: 9))!
-    let ten = Calendar.current.date(from: DateComponents(year: 2026, month: 12, day: 7, hour: 10))!
-    let plan = LessonPlan.dayPlan(
-        courses: [(id: 2, name: "Biology"), (id: 3, name: "Spanish"), (id: 1, name: "Civilization")],
-        lessons: bioLessons + civLessons,
-        meetings: [
-            ClassMeeting(courseId: 2, day: monday, start: nine, end: ten),
-            ClassMeeting(courseId: 3, day: monday, start: ten, end: ten.addingTimeInterval(3600)),
-        ],
-        on: monday,
-        calendarKnown: true
-    )
-    check("three classes meet or have a page", plan.map(\.courseId) == [2, 3, 1])
-    check("biology keeps its lesson", plan[0].lessons.count == 1)
-    check("spanish has the meeting and no page", plan[1].lessons.isEmpty && plan[1].start == ten)
-
     let catalog = [
         CourseMatch.Course(id: 1, name: "Evolutionary Biology", code: "SC1100"),
         CourseMatch.Course(id: 2, name: "Integrated Math II", code: "MA1200"),

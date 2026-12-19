@@ -97,47 +97,6 @@ enum Format {
         return date.formatted(.dateTime.hour())
     }
 
-    /// Fallback only: grade points from a plain percentage, for classes whose letter Canvas doesn't give.
-    /// Normally `CourseGrade.gradePoints` is used, which follows each class's own scale.
-    static func gradePoints(for score: Double) -> Double {
-        switch score {
-        case 93...: 4.0
-        case 90..<93: 3.7
-        case 87..<90: 3.3
-        case 83..<87: 3.0
-        case 80..<83: 2.7
-        case 77..<80: 2.3
-        case 73..<77: 2.0
-        case 70..<73: 1.7
-        case 67..<70: 1.3
-        case 60..<67: 1.0
-        default: 0.0
-        }
-    }
-
-    /// Grade points for a letter such as "A-", "B+" or "C". Returns nil for letters it does not know.
-    static func gradePoints(forLetter letter: String) -> Double? {
-        let key = letter
-            .replacingOccurrences(of: "−", with: "-")
-            .trimmingCharacters(in: .whitespaces)
-            .uppercased()
-        switch key {
-        case "A+", "A": return 4.0
-        case "A-": return 3.7
-        case "B+": return 3.3
-        case "B": return 3.0
-        case "B-": return 2.7
-        case "C+": return 2.3
-        case "C": return 2.0
-        case "C-": return 1.7
-        case "D+": return 1.3
-        case "D": return 1.0
-        case "D-": return 0.7
-        case "F": return 0.0
-        default: return nil
-        }
-    }
-
     static func gpa(_ value: Double) -> String {
         String(format: "%.2f", value)
     }

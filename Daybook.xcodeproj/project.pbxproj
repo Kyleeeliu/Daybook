@@ -15,8 +15,8 @@
 		00000000000000000000010B /* AppModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000010A /* AppModel.swift */; };
 		00000000000000000000010D /* Format.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000010C /* Format.swift */; };
 		00000000000000000000011D /* GradeMath.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000011C /* GradeMath.swift */; };
-		00000000000000000000011F /* LessonPlan.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000011E /* LessonPlan.swift */; };
-		000000000000000000000121 /* LessonsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000120 /* LessonsView.swift */; };
+		00000000000000000000011F /* Modules.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000011E /* Modules.swift */; };
+		000000000000000000000121 /* ModulesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000120 /* ModulesView.swift */; };
 		00000000000000000000010F /* Components.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000010E /* Components.swift */; };
 		000000000000000000000111 /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000110 /* RootView.swift */; };
 		000000000000000000000123 /* AccountClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000122 /* AccountClient.swift */; };
@@ -38,8 +38,8 @@
 		00000000000000000000010A /* AppModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppModel.swift; sourceTree = "<group>"; };
 		00000000000000000000010C /* Format.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Format.swift; sourceTree = "<group>"; };
 		00000000000000000000011C /* GradeMath.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GradeMath.swift; sourceTree = "<group>"; };
-		00000000000000000000011E /* LessonPlan.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LessonPlan.swift; sourceTree = "<group>"; };
-		000000000000000000000120 /* LessonsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LessonsView.swift; sourceTree = "<group>"; };
+		00000000000000000000011E /* Modules.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Modules.swift; sourceTree = "<group>"; };
+		000000000000000000000120 /* ModulesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ModulesView.swift; sourceTree = "<group>"; };
 		00000000000000000000010E /* Components.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Components.swift; sourceTree = "<group>"; };
 		000000000000000000000110 /* RootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RootView.swift; sourceTree = "<group>"; };
 		000000000000000000000122 /* AccountClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccountClient.swift; sourceTree = "<group>"; };
@@ -91,8 +91,8 @@
 				00000000000000000000010A /* AppModel.swift */,
 				00000000000000000000010C /* Format.swift */,
 				00000000000000000000011C /* GradeMath.swift */,
-				00000000000000000000011E /* LessonPlan.swift */,
-				000000000000000000000120 /* LessonsView.swift */,
+				00000000000000000000011E /* Modules.swift */,
+				000000000000000000000120 /* ModulesView.swift */,
 				00000000000000000000010E /* Components.swift */,
 				000000000000000000000110 /* RootView.swift */,
 				000000000000000000000122 /* AccountClient.swift */,
@@ -178,8 +178,8 @@
 				00000000000000000000010B /* AppModel.swift in Sources */,
 				00000000000000000000010D /* Format.swift in Sources */,
 				00000000000000000000011D /* GradeMath.swift in Sources */,
-				00000000000000000000011F /* LessonPlan.swift in Sources */,
-				000000000000000000000121 /* LessonsView.swift in Sources */,
+				00000000000000000000011F /* Modules.swift in Sources */,
+				000000000000000000000121 /* ModulesView.swift in Sources */,
 				00000000000000000000010F /* Components.swift in Sources */,
 				000000000000000000000111 /* RootView.swift in Sources */,
 				000000000000000000000123 /* AccountClient.swift in Sources */,

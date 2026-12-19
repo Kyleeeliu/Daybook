@@ -27,8 +27,6 @@ final class AppModel {
         didSet { HomeworkArchive.save(homework) }
     }
     var pendingComplete: Set<String> = []
-    var lessons: [ClassLesson] = []
-    var lessonNotes: [String: String] = [:]
     var outlines: [CourseOutline] = []
     var moduleCourseId: Int?
     var events: [ScheduleEvent] = []
@@ -73,7 +71,7 @@ final class AppModel {
         homework.filter { !$0.done }.count
     }
 
-    /// What the sidebar and the Homework page say about the last Canvas refresh.
+    /// What the Homework page says about the last Canvas refresh.
     func syncDescription(now: Date) -> String {
         if loading { return "Syncing with Canvas…" }
         if error != nil {
@@ -286,8 +284,6 @@ final class AppModel {
         userName = nil
         courses = []
         homework = []
-        lessons = []
-        lessonNotes = [:]
         outlines = []
         moduleCourseId = nil
         events = []
@@ -429,8 +425,6 @@ final class AppModel {
             done.append(item)
         }
         homework = open + done
-        lessons = result.lessons
-        lessonNotes = [:]
         outlines = result.outlines
         if let moduleCourseId, !result.outlines.contains(where: { $0.courseId == moduleCourseId }) {
             self.moduleCourseId = result.outlines.first?.courseId
@@ -532,60 +526,9 @@ final class AppModel {
         return (hits.filter { !$0.isAllDay }, hits.filter(\.isAllDay))
     }
 
-    func dayPlan(on day: Date) -> [DayClass] {
-        let known = calendarAccess == .allowed
-        let meetings = events.compactMap { event -> ClassMeeting? in
-            guard !event.isAllDay, let course = course(for: event) else { return nil }
-            return ClassMeeting(
-                courseId: course.id,
-                day: Calendar.current.startOfDay(for: event.start),
-                start: event.start,
-                end: event.displayEnd
-            )
-        }
-        return LessonPlan.dayPlan(
-            courses: courses.map { (id: $0.id, name: $0.name) },
-            lessons: lessons,
-            meetings: meetings,
-            on: day,
-            calendarKnown: known
-        )
-    }
-
     func outline(for courseId: Int?) -> CourseOutline? {
         guard let courseId else { return outlines.first }
         return outlines.first { $0.courseId == courseId } ?? outlines.first
-    }
-
-    func lessons(on day: Date) -> [ClassLesson] {
-        dayPlan(on: day).flatMap(\.lessons)
-    }
-
-    func loadLessonNotes(for dayLessons: [ClassLesson]) async {
-        let missing = dayLessons.filter { $0.pageURL != nil && lessonNotes[$0.id] == nil }
-        guard !missing.isEmpty, !token.isEmpty else { return }
-        let client = CanvasClient(token: token, host: host)
-        let notes = await withTaskGroup(of: (String, String)?.self) { group in
-            for lesson in missing {
-                group.addTask {
-                    guard let page = lesson.pageURL,
-                          let text = await client.pagePlainText(courseId: lesson.courseId, pageURL: page)
-                    else { return nil }
-                    return (lesson.id, text)
-                }
-            }
-            var found: [String: String] = [:]
-            for await note in group {
-                if let note { found[note.0] = note.1 }
-            }
-            return found
-        }
-        for lesson in missing where notes[lesson.id] == nil {
-            lessonNotes[lesson.id] = ""
-        }
-        for (id, text) in notes {
-            lessonNotes[id] = text
-        }
     }
 
     func homework(dueOn day: Date) -> [HomeworkItem] {

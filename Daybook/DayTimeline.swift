@@ -193,7 +193,7 @@ private struct HourRow: View {
     }
 }
 
-private struct NowIndicator: View {
+struct NowIndicator: View {
     let date: Date
     let gutter: CGFloat
 
@@ -218,7 +218,7 @@ private struct NowIndicator: View {
     }
 }
 
-private struct EventBlock: View {
+struct EventBlock: View {
     let event: ScheduleEvent
     let tint: Color
     let height: CGFloat

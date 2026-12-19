@@ -144,7 +144,6 @@ struct CanvasSnapshot {
     let userName: String?
     let courses: [CourseGrade]
     let homework: [HomeworkItem]
-    let lessons: [ClassLesson]
     let outlines: [CourseOutline]
 }
 
@@ -199,7 +198,6 @@ struct CanvasClient {
             userName: await user,
             courses: bundle.courses,
             homework: merge(planner: plannerRows, missing: missingRows, courses: bundle.courses),
-            lessons: bundle.lessons,
             outlines: bundle.outlines
         )
     }
@@ -215,7 +213,6 @@ struct CanvasClient {
             query: [
                 URLQueryItem(name: "enrollment_state", value: "active"),
                 URLQueryItem(name: "include[]", value: "total_scores"),
-                URLQueryItem(name: "include[]", value: "sections"),
                 URLQueryItem(name: "per_page", value: "50"),
             ]
         )
@@ -267,31 +264,18 @@ struct CanvasClient {
             )
         }
         let grades = mapped.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
-        let work = await courseWorkTask
-        return CourseBundle(courses: grades, lessons: work.lessons, outlines: work.outlines)
+        let outlines = await courseWorkTask
+        return CourseBundle(courses: grades, outlines: outlines)
     }
 
-    func pagePlainText(courseId: Int, pageURL: String) async -> String? {
-        struct PageBody: Decodable { let body: String? }
-        guard let page: PageBody = try? await getObject("courses/\(courseId)/pages/\(pageURL)"),
-              let body = page.body
-        else { return nil }
-        let text = LessonText.plain(body)
-        guard !text.isEmpty else { return nil }
-        return String(text.prefix(4000))
-    }
-
-    private func fetchCourseWork(for courses: [CourseDTO], names: [Int: String]) async -> CourseWork {
-        await withTaskGroup(of: CourseWork.self) { group in
+    private func fetchCourseWork(for courses: [CourseDTO], names: [Int: String]) async -> [CourseOutline] {
+        await withTaskGroup(of: CourseOutline?.self) { group in
             for course in courses {
                 group.addTask {
-                    guard let modules = try? await self.modules(courseId: course.id) else {
-                        return CourseWork(lessons: [], outlines: [])
-                    }
+                    guard let modules = try? await self.modules(courseId: course.id) else { return nil }
                     let courseName = names[course.id] ?? Self.clean(course.name).name
                     let sorted = modules.sorted { ($0.position ?? .max) < ($1.position ?? .max) }
                     var outlineModules: [CourseModule] = []
-                    var inputs: [ModuleItemInput] = []
                     for module in sorted {
                         let rows = (module.items ?? []).sorted { ($0.position ?? .max) < ($1.position ?? .max) }
                         var visible: [CourseModuleItem] = []
@@ -308,39 +292,19 @@ struct CanvasClient {
                                     url: self.absolute(item.htmlUrl)
                                 )
                             )
-                            inputs.append(
-                                ModuleItemInput(
-                                    id: item.id,
-                                    moduleName: module.name,
-                                    title: item.title,
-                                    type: item.type,
-                                    pageURL: item.pageUrl,
-                                    htmlURL: item.htmlUrl,
-                                    due: parseDate(item.contentDetails?.dueAt)
-                                )
-                            )
                         }
                         let name = module.name.split(whereSeparator: \.isWhitespace).joined(separator: " ")
                         outlineModules.append(CourseModule(id: module.id, name: name.isEmpty ? "Module" : name, items: visible))
                     }
-                    let lessons = LessonPlan.lessons(
-                        courseId: course.id,
-                        course: courseName,
-                        section: self.sectionName(for: course),
-                        items: inputs
-                    )
-                    let outline = CourseOutline(courseId: course.id, course: courseName, modules: outlineModules)
-                    return CourseWork(lessons: lessons, outlines: [outline])
+                    return CourseOutline(courseId: course.id, course: courseName, modules: outlineModules)
                 }
             }
-            var lessons: [ClassLesson] = []
             var outlines: [CourseOutline] = []
-            for await work in group {
-                lessons.append(contentsOf: work.lessons)
-                outlines.append(contentsOf: work.outlines)
+            for await outline in group {
+                if let outline { outlines.append(outline) }
             }
             outlines.sort { $0.course.localizedCaseInsensitiveCompare($1.course) == .orderedAscending }
-            return CourseWork(lessons: lessons, outlines: outlines)
+            return outlines
         }
     }
 
@@ -349,17 +313,9 @@ struct CanvasClient {
             "courses/\(courseId)/modules",
             query: [
                 URLQueryItem(name: "include[]", value: "items"),
-                URLQueryItem(name: "include[]", value: "content_details"),
                 URLQueryItem(name: "per_page", value: "50"),
             ]
         )
-    }
-
-    private func sectionName(for course: CourseDTO) -> String? {
-        let enrollment = course.enrollments?.first { isStudent($0.type) && $0.courseSectionId != nil }
-            ?? course.enrollments?.first { isStudent($0.type) }
-        guard let id = enrollment?.courseSectionId else { return nil }
-        return course.sections.first { $0.id == id }?.name
     }
 
     /// Each class's own letter-grade boundaries (custom scheme if the teacher set one, else Canvas's default).
@@ -700,14 +656,8 @@ private struct UserDTO: Decodable {
     }
 }
 
-private struct CourseWork {
-    var lessons: [ClassLesson]
-    var outlines: [CourseOutline]
-}
-
 private struct CourseBundle {
     var courses: [CourseGrade]
-    var lessons: [ClassLesson]
     var outlines: [CourseOutline]
 }
 
@@ -717,39 +667,21 @@ private struct CourseDTO: Decodable {
     let courseCode: String?
     let enrollments: [EnrollmentDTO]?
     let applyAssignmentGroupWeights: Bool?
-    let sections: [CourseSectionDTO]
 
     enum CodingKeys: String, CodingKey {
-        case id, name, enrollments, sections
+        case id, name, enrollments
         case courseCode = "course_code"
         case applyAssignmentGroupWeights = "apply_assignment_group_weights"
     }
-
-    init(from decoder: Decoder) throws {
-        let container = try decoder.container(keyedBy: CodingKeys.self)
-        id = try container.decode(Int.self, forKey: .id)
-        name = try container.decode(String.self, forKey: .name)
-        courseCode = try container.decodeIfPresent(String.self, forKey: .courseCode)
-        enrollments = try container.decodeIfPresent([EnrollmentDTO].self, forKey: .enrollments)
-        applyAssignmentGroupWeights = try container.decodeIfPresent(Bool.self, forKey: .applyAssignmentGroupWeights)
-        sections = (try? container.decodeIfPresent([CourseSectionDTO].self, forKey: .sections)) ?? []
-    }
-}
-
-private struct CourseSectionDTO: Decodable {
-    let id: Int
-    let name: String
 }
 
 private struct EnrollmentDTO: Decodable {
     let type: String?
-    let courseSectionId: Int?
     let computedCurrentScore: FlexNumber?
     let computedCurrentGrade: String?
 
     enum CodingKeys: String, CodingKey {
         case type
-        case courseSectionId = "course_section_id"
         case computedCurrentScore = "computed_current_score"
         case computedCurrentGrade = "computed_current_grade"
     }
@@ -770,14 +702,10 @@ private struct ModuleItemDTO: Decodable {
     let indent: Int?
     let published: Bool?
     let htmlUrl: String?
-    let pageUrl: String?
-    let contentDetails: ModuleContentDTO?
 
     enum CodingKeys: String, CodingKey {
         case id, title, type, position, indent, published
         case htmlUrl = "html_url"
-        case pageUrl = "page_url"
-        case contentDetails = "content_details"
     }
 
     init(from decoder: Decoder) throws {
@@ -789,16 +717,6 @@ private struct ModuleItemDTO: Decodable {
         indent = try? container.decodeIfPresent(Int.self, forKey: .indent)
         published = try? container.decodeIfPresent(Bool.self, forKey: .published)
         htmlUrl = try? container.decodeIfPresent(String.self, forKey: .htmlUrl)
-        pageUrl = try? container.decodeIfPresent(String.self, forKey: .pageUrl)
-        contentDetails = try? container.decodeIfPresent(ModuleContentDTO.self, forKey: .contentDetails)
-    }
-}
-
-private struct ModuleContentDTO: Decodable {
-    let dueAt: String?
-
-    enum CodingKeys: String, CodingKey {
-        case dueAt = "due_at"
     }
 }
 

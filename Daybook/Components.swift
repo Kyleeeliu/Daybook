@@ -204,21 +204,6 @@ struct Tag: View {
     }
 }
 
-struct Meta: View {
-    let icon: String
-    let text: String
-
-    var body: some View {
-        HStack(spacing: 5) {
-            Image(systemName: icon)
-                .font(.system(size: 11, weight: .semibold))
-            Text(text)
-                .font(.system(size: 13))
-        }
-        .foregroundStyle(DaybookColor.muted)
-    }
-}
-
 struct PillOption<Value: Hashable>: Identifiable {
     let value: Value
     let label: String
